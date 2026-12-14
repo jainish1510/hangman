@@ -1,0 +1,1 @@
+window.QD_SIM={"games":200,"xmin":4,"xmax":9,"counts":{"random":[0,0,0,0,0,0,3,22,55,64,56],"focus":[0,0,0,0,0,0,7,55,98,36,4],"joint":[0,0,0,0,0,0,6,44,101,37,12],"finish":[0,0,0,0,0,0,5,48,96,36,15]},"sums":{"random":1748,"focus":1575,"joint":1605,"finish":1608},"wins":{"random":144,"focus":196,"joint":188,"finish":185},"source":"precomputed"};

@@ -21,6 +21,20 @@ const write = (name, v, g) => fs.writeFileSync(path.join(__dirname, '..', 'data'
   }
   write('wd-sim.js', { games: GAMES, xmax: XMAX, counts, sums, words: words.length, source: 'precomputed' }, 'WD_SIM');
 }
+// --- Quordle: sets of four answers, nine guesses allowed
+{
+  const Q = require('../js/quordle.js');
+  const words = window.WORDS_COMMON.split(' ').filter((w) => w.length === 5);
+  const GAMES = +process.env.QGAMES || 200, XMAX = 9, r = W.rng(20261217);
+  const sets = Array.from({ length: GAMES }, () => [0, 1, 2, 3].map(() => words[Math.floor(r() * words.length)]));
+  const counts = {}, sums = {}, wins = {}, memo = new Map(), t0 = Date.now();
+  for (const s of Object.keys(Q.STRATEGIES)) {
+    counts[s] = new Array(XMAX + 2).fill(0); sums[s] = 0; wins[s] = 0;
+    sets.forEach((sec, i) => { const g = Q.playGame(sec, s, words, words, W.rng(i + 1), memo, XMAX); counts[s][Math.min(g.count, XMAX + 1)]++; sums[s] += Math.min(g.count, XMAX + 1); if (g.solved) wins[s]++; });
+    console.log('quordle', s, wins[s] + '/' + GAMES, (Date.now() - t0) / 1000 + 's');
+  }
+  write('qd-sim.js', { games: GAMES, xmin: 4, xmax: XMAX, counts, sums, wins, source: 'precomputed' }, 'QD_SIM');
+}
 // --- Mastermind: every one of the 1,296 codes (4 pegs, 6 colours)
 {
   M.configure(4, 6);

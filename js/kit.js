@@ -51,7 +51,7 @@ window.Kit = (function () {
         <h2>${cfg.title}</h2>
         <p class="hint" style="margin-top:0">${cfg.intro} <b id="${id}Desc"></b></p>
         <div class="simbar"><p class="hint" id="${id}Note" style="margin:0"></p>
-          <div class="actions"${cfg.secrets ? ' hidden' : ''}><label class="check">Games per strategy <select id="${id}N"><option>50</option><option selected>100</option><option>200</option><option>400</option></select></label>
+          <div class="actions"${cfg.secrets ? ' hidden' : ''}><label class="check">Games per strategy <select id="${id}N">${(cfg.gameOptions||[50,100,200,400]).map((v,i,a)=>`<option${v===(cfg.gameDefault||100)?' selected':''}>${v}</option>`).join('')}</select></label>
             <button id="${id}Run" class="primary">Run simulation</button><progress id="${id}Prog" hidden></progress></div></div>
         <div id="${id}Legend" class="legend-row" role="group" aria-label="Show or hide strategies"></div>
         <div class="chartwrap"><svg id="${id}Chart" class="kchart" viewBox="0 0 640 340" role="img" aria-label="Share of games solved within a number of ${cfg.unit}"></svg><div id="${id}Tip" class="tip" hidden></div></div>

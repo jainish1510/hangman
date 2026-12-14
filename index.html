@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Split Lab · Game solvers</title>
-<meta name="claude:search" content="A collection of game solvers that work by splitting what is still possible. Hangman: enter your blanks and wrong letters and get the next letter with hit chance and bits. Wordle: type your guesses, tap the colours and get the word that splits the remaining answers best. Mastermind: enter pegs and feedback and get the guess with the most information. Sudoku: logical next step with the technique named, candidates and a split view of each guess. Letter Boxed: shortest word chains that use all twelve letters. Spelling Bee: every word for seven letters with a hint grid. Minesweeper: exact mine probability for every square, the safest click, and how each click splits the possible mine layouts. Includes strategy races, win-rate charts and worked math. Also called a hangman helper, wordle solver, mastermind solver or minesweeper probability calculator.">
+<meta name="claude:search" content="A collection of game solvers that work by splitting what is still possible. Hangman: enter your blanks and wrong letters and get the next letter with hit chance and bits. Wordle: type your guesses, tap the colours and get the word that splits the remaining answers best. Quordle: four Wordle boards at once with the guess that splits all of them. Mastermind: enter pegs and feedback and get the guess with the most information. Sudoku: logical next step with the technique named, candidates and a split view of each guess. Letter Boxed: shortest word chains that use all twelve letters. Spelling Bee: every word for seven letters with a hint grid. Minesweeper: exact mine probability for every square, the safest click, and how each click splits the possible mine layouts. Includes strategy races, win-rate charts and worked math. Also called a hangman helper, wordle solver, mastermind solver or minesweeper probability calculator.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,6 +14,7 @@
   <nav class="games" aria-label="Games">
     <a href="#hangman" data-game="hangman">Hangman</a>
     <a href="#wordle" data-game="wordle">Wordle</a>
+    <a href="#quordle" data-game="quordle">Quordle</a>
     <a href="#mastermind" data-game="mastermind">Mastermind</a>
     <a href="#minesweeper" data-game="minesweeper">Minesweeper</a>
     <a href="#sudoku" data-game="sudoku">Sudoku</a>
@@ -216,6 +217,8 @@
 <!-- Wordle, Mastermind and Minesweeper pages are built by their scripts -->
 <div id="page-wd" class="page" hidden></div>
 <div id="page-wdbench" class="page" hidden></div>
+<div id="page-qd" class="page" hidden></div>
+<div id="page-qdbench" class="page" hidden></div>
 <div id="page-mm" class="page" hidden></div>
 <div id="page-mmbench" class="page" hidden></div>
 <div id="page-ms" class="page" hidden></div>
@@ -239,9 +242,11 @@
 <script src="data/ms-sim.js"></script>
 <script src="data/sd-sim.js"></script>
 <script src="data/lb-sim.js"></script>
+<script src="data/qd-sim.js"></script>
 <script src="data/bee-best.js"></script>
 <script src="js/solver.js"></script>
 <script src="js/wordle.js"></script>
+<script src="js/quordle.js"></script>
 <script src="js/mastermind.js"></script>
 <script src="js/minesweeper.js"></script>
 <script src="js/sudoku.js"></script>
@@ -253,6 +258,7 @@
 <script src="js/math.js"></script>
 <script src="js/kit.js"></script>
 <script src="js/wordle-ui.js"></script>
+<script src="js/quordle-ui.js"></script>
 <script src="js/mastermind-ui.js"></script>
 <script src="js/minesweeper-ui.js"></script>
 <script src="js/sudoku-ui.js"></script>

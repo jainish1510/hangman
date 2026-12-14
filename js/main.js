@@ -9,6 +9,9 @@
     wordle: { title: 'Wordle', pages: [
       { hash: 'wordle', el: 'wd', label: 'Solver' },
       { hash: 'wordle-bench', el: 'wdbench', label: 'Strategy bench' } ] },
+    quordle: { title: 'Quordle', pages: [
+      { hash: 'quordle', el: 'qd', label: 'Solver' },
+      { hash: 'quordle-bench', el: 'qdbench', label: 'Strategy bench' } ] },
     mastermind: { title: 'Mastermind', pages: [
       { hash: 'mastermind', el: 'mm', label: 'Solver' },
       { hash: 'mastermind-bench', el: 'mmbench', label: 'Strategy bench' } ] },
@@ -37,7 +40,7 @@
     $('#subtabs').innerHTML = GAMES[game].pages.map((p) => `<a href="#${p.hash}" aria-current="${p.hash === page.hash ? 'page' : 'false'}">${p.label}</a>`).join('');
     document.title = `${GAMES[game].title} · Split Lab`;
     if (!shown[page.el]) { shown[page.el] = true; const f = { bench: window.Bench.onShow, }[page.el]; if (f) f(); }
-    const again = { wdbench: window.WordlePage.Bench.onShow, mmbench: window.MastermindPage.Bench.onShow, msbench: window.MinesweeperPage.Bench.onShow, sdbench: window.SudokuPage.Bench.onShow, lbbench: window.LetterBoxedPage.Bench.onShow }[page.el];
+    const again = { wdbench: window.WordlePage.Bench.onShow, qdbench: window.QuordlePage.Bench.onShow, mmbench: window.MastermindPage.Bench.onShow, msbench: window.MinesweeperPage.Bench.onShow, sdbench: window.SudokuPage.Bench.onShow, lbbench: window.LetterBoxedPage.Bench.onShow }[page.el];
     if (again) again();
   }
   window.addEventListener('hashchange', route);
@@ -45,6 +48,7 @@
   window.Bench.init();
   window.MathPage.init();
   window.WordlePage.init();
+  window.QuordlePage.init();
   window.MastermindPage.init();
   window.MinesweeperPage.init();
   window.SudokuPage.init();

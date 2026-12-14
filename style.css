@@ -418,3 +418,16 @@ progress{width:160px;max-width:100%}
 
 .col{min-width:0}
 #beeGrid table{min-width:0}
+/* Quordle */
+.qboards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:8px 0}
+.qb{min-width:0}.qb .wrow.sm{display:flex;justify-content:center}.qb.done{opacity:.75}
+.qbh{display:flex;justify-content:space-between;gap:6px;font-size:.85rem;margin-bottom:5px}
+.qb .wrow.sm{gap:2px}.qb .wrow.sm .wt{width:100%;max-width:30px;aspect-ratio:1;height:auto;font-size:.85rem}
+.qtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.qtabs button{padding:5px 10px;border-radius:8px}.qtabs button.on{background:var(--hit);color:#fff;border-color:var(--hit)}
+.qtabs em{font-style:normal;opacity:.75;margin-left:4px}
+.qlane{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 3px;min-height:20px}.qlane b{min-width:48px;font-family:ui-monospace,monospace}
+@media (max-width:760px){.qboards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.qlane{display:grid;grid-template-columns:repeat(2,auto);justify-content:start;gap:2px 10px}.qlane b{grid-column:1/-1;min-width:0}
+.qlane .wrow.mini .wt{width:12px;height:12px;border-radius:3px}
+.qlane{margin-bottom:6px}.qlane.muted{display:block;min-height:0}
