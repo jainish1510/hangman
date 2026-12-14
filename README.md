@@ -1,18 +1,32 @@
-# Blank Theory
+# Split Lab
 
-A hangman solver lab. Enter the blanks and wrong letters from your game; it recommends the next letter and shows why.
+Game solvers that work by splitting what is still possible. Each guess sorts the possible answers into groups by what the game would reply, and the solver keeps only the group you land in. Static site, no build step: open `index.html` (or serve the folder).
 
-- **Solver lab**: word tiles, letter heatmap, split view, shrinking funnel and position map.
-- **Strategy bench**: win rates for four strategies (plus your own letter order) and a side-by-side race.
-- **The math**: hit chance, splits and bits, with live worked examples.
+## Games
 
-Static site, no build step: open `index.html` (or serve the folder).
+**Hangman** (`#hangman`)
+- Solver lab: word tiles, letter heatmap, split view, shrinking funnel, position map.
+- Strategy bench: win rate by strategy, your own letter order, strategy race.
+- The math: hit chance, splits and bits with live examples.
+
+**Battleship** (`#battleship`)
+- Solver: tap shots on a 10x10 board (miss / hit / sunk ship). Live probability heatmap, suggested shot, split view of what a shot would tell you, funnel of bits learned.
+- Strategy bench: shots-to-win chart for 5 strategies and a side-by-side race on one hidden fleet.
+- How it works: exact placement counts and why chasing information backfires when every shot counts.
+
+To add a game: write an engine in `js/<game>.js` (UMD, with tests in `test/`), a UI file, add its pages to the `GAMES` table in `js/main.js`, and a button in the `.games` nav in `index.html`.
+
+## Commands
 
 ```bash
-npm install            # dev only: word list package
-npm run build:words    # regenerate data/words-*.js (SCOWL via wordlist-english)
-PER_LENGTH=500 node scripts/simulate.js   # regenerate data/sim.js
+npm install                                  # dev only: word list package
+npm run build:words                          # data/words-*.js (SCOWL via wordlist-english)
+PER_LENGTH=500 node scripts/simulate.js      # data/sim.js (hangman)
+GAMES=400 node scripts/simulate-battleship.js  # data/bs-sim.js (battleship)
 npm test
 ```
 
-Simulation assumption: secret words are drawn from the common word list (SCOWL levels 10/20/35) and the solver knows that list. Every strategy plays the same secret words.
+## Notes on the numbers
+
+- Hangman: secret words come from the common word list and the solver knows that list; every strategy plays the same secrets.
+- Battleship: standard fleet (5, 4, 3, 3, 2) on 10x10. Probabilities are estimated from about 1,500 sampled fleets that agree with your reports (the sampler favours covering known hits, so treat them as estimates). Strategy results use the same 400 hidden fleets for every strategy.

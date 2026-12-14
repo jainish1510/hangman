@@ -210,7 +210,7 @@ window.Bench = (function () {
     $('#rMiss').textContent = bs.miss;
     const n0 = Math.max(2, R.dict.length);
     for (const k of laneKeys()) {
-      const el = $(`.lane[data-lane="${k}"]`); if (!el) continue;
+      const el = $(`#lanes .lane[data-lane="${k}"]`); if (!el) continue;
       const tr = R.traces[k], info = R.lanes[k];
       const j = Math.min(R.t, info.len);
       const step = j ? tr.steps[j - 1] : null;
