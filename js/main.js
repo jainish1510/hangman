@@ -22,12 +22,14 @@
     $$('.games a').forEach((a) => a.setAttribute('aria-current', a.dataset.game === game ? 'page' : 'false'));
     $('#subtabs').innerHTML = GAMES[game].pages.map((p) => `<a href="#${p.hash}" aria-current="${p.hash === page.hash ? 'page' : 'false'}">${p.label}</a>`).join('');
     document.title = `${GAMES[game].title} · Split Lab`;
+    $('#bsSetup').hidden = game !== 'battleship';
     if (!shown[page.el]) { shown[page.el] = true; const f = { bench: window.Bench.onShow, bsbench: window.BsBench.onShow, bshow: window.BsHow.onShow, bs: window.BsLab.onShow }[page.el]; if (f) f(); }
   }
   window.addEventListener('hashchange', route);
   window.Lab.init();
   window.Bench.init();
   window.MathPage.init();
+  window.BsSetup.init();
   window.BsLab.init();
   window.BsBench.init();
   window.BsHow.init();

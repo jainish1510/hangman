@@ -29,4 +29,4 @@ npm test
 ## Notes on the numbers
 
 - Hangman: secret words come from the common word list and the solver knows that list; every strategy plays the same secrets.
-- Battleship: standard fleet (5, 4, 3, 3, 2) on 10x10. Probabilities are estimated from about 1,500 sampled fleets that agree with your reports (the sampler favours covering known hits, so treat them as estimates). Strategy results use the same 400 hidden fleets for every strategy.
+- Battleship: board 5×5 to 12×12 and your own fleet (up to 8 ships, presets included; classic is 5, 4, 3, 3, 2 on 10×10). Probabilities are estimated from about 1,500 sampled fleets that agree with your reports (the sampler favours covering known hits, so treat them as estimates). The precomputed strategy chart covers the classic setup (same 400 hidden fleets for every strategy); other setups run a quick simulation in your browser.

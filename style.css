@@ -243,7 +243,10 @@ mark{background:var(--hit);color:#fff;border-radius:3px;padding:0 2px}
 /* ===== Battleship ===== */
 :root{--shot:#c8372d;--shot-soft:#fbe4e1;--water:#9aa5b8}
 @media (prefers-color-scheme: dark){:root{--shot:#f0746a;--shot-soft:#3d1f1d;--water:#6b768a}}
-.bsboard{display:grid;grid-template-columns:1.6em repeat(10,minmax(0,1fr));gap:3px;max-width:520px;user-select:none}
+.bsboard{display:grid;grid-template-columns:1.6em repeat(var(--bn,10),minmax(0,1fr));gap:3px;max-width:520px;user-select:none}
+.bsboard[data-n="11"],.bsboard[data-n="12"]{gap:2px}
+.bsboard[data-n="11"] .bc,.bsboard[data-n="12"] .bc{font-size:.58rem}
+.bsboard[data-n="5"] .bc,.bsboard[data-n="6"] .bc,.bsboard[data-n="7"] .bc{font-size:.9rem}
 .bsboard.small{max-width:460px}
 .bh{display:flex;align-items:center;justify-content:center;font:600 .72rem ui-monospace,Menlo,monospace;color:var(--muted)}
 .bc{position:relative;aspect-ratio:1;min-height:0;padding:0;border-radius:6px;border:2px solid transparent;display:flex;align-items:center;justify-content:center;font:600 .66rem ui-monospace,Menlo,monospace;transition:background-color .4s,color .4s,border-color .2s}
@@ -284,7 +287,7 @@ mark{background:var(--hit);color:#fff;border-radius:3px;padding:0 2px}
 .bslanes{grid-template-columns:1fr}
 @media (min-width:640px){.bslanes{grid-template-columns:1fr 1fr}}
 @media (min-width:1000px){.bslanes{grid-template-columns:1fr 1fr 1fr}}
-.mini{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;max-width:300px}
+.mini{display:grid;grid-template-columns:repeat(var(--bn,10),minmax(0,1fr));gap:2px;max-width:300px}
 .mc{min-width:0;overflow:hidden}
 .mc{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:3px;background:var(--bg);border:1px solid var(--line);font:700 .65rem ui-monospace,Menlo,monospace;font-style:normal;color:var(--water);transition:background-color .2s}
 .mc.fleet{background:color-mix(in srgb,var(--hit) 18%,var(--bg))}
@@ -305,3 +308,21 @@ mark{background:var(--hit);color:#fff;border-radius:3px;padding:0 2px}
 }
 .racectl input[type=checkbox]{flex:none;min-width:0;width:auto;min-height:0;letter-spacing:0}
 .racectl .check{display:flex;align-items:center;gap:6px;font-size:.9rem}
+
+/* setup card */
+.setup{margin-bottom:14px}
+.setuprow{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end}
+.setuprow label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--muted)}
+.shipedit{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:stretch}
+.shipchip{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;min-width:104px}
+.shipchip .sname{font-size:.78rem;font-weight:600}
+.shipchip .blocks{display:flex;gap:2px;flex-wrap:wrap;min-height:10px}
+.shipchip .blocks i{width:11px;height:10px;border-radius:2px;background:var(--hit)}
+.sctl{display:flex;align-items:center;gap:4px}
+.sctl button{min-height:32px;min-width:32px;padding:0 8px}
+.sctl b{min-width:1.2em;text-align:center}
+#bsAdd{align-self:center}
+.simbar{border:1px dashed var(--hit);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--hit-soft)}
+.simbar .actions{margin-top:8px;align-items:center}
+.simbar .check{display:flex;gap:6px;align-items:center;font-size:.88rem}
+#bsSimProg{width:160px}

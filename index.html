@@ -20,6 +20,16 @@
 <nav class="tabs" id="subtabs" aria-label="Pages"></nav>
 
 <main>
+<!-- Battleship setup: shown on every Battleship page -->
+<section class="card setup" id="bsSetup" hidden aria-label="Battleship setup">
+  <div class="setuprow">
+    <label>Board size <select id="bsSize"></select></label>
+    <label>Fleet <select id="bsPreset"></select></label>
+  </div>
+  <div class="shipedit" id="bsShips" aria-label="Ships and their sizes"></div>
+  <p class="hint" id="bsSetupInfo"></p>
+</section>
+
 <!-- ===================== SOLVER LAB ===================== -->
 <div id="page-lab" class="page" data-game="hangman">
   <section class="card controls" aria-label="Game setup">
@@ -267,7 +277,12 @@
 <div id="page-bsbench" class="page" hidden>
   <section class="card">
     <h2>Shots to win, by strategy</h2>
-    <p class="hint" style="margin-top:0">Each strategy played the same <span id="bsGames">400</span> random hidden fleets on a 10×10 board. The chart shows how many games were won within a budget of shots. Lower is better: the fewest possible is 17 (every shot a hit).</p>
+    <p class="hint" style="margin-top:0">Setup: <b id="bsBoardDesc">10×10 board</b>. Each strategy played the same <span id="bsGames">400</span> random hidden fleets. The chart shows how many games were won within a budget of shots. Fewer shots is better: the fewest possible is <span id="bsMinShots">17</span> (every shot a hit).</p>
+    <div class="simbar" id="bsSimBar" hidden>
+      <p class="hint" id="bsSimNote" style="margin:0"></p>
+      <div class="actions"><label class="check">Games per strategy <select id="bsSimGames"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option></select></label>
+        <button id="bsSimBtn" class="primary">Run quick simulation</button><progress id="bsSimProg" hidden></progress></div>
+    </div>
     <div class="benchctl">
       <label>Shot budget: <b id="bsBudgetOut">50</b>
         <input type="range" id="bsBudget" min="17" max="100" value="50" aria-label="Shot budget">
@@ -278,6 +293,7 @@
       <svg id="bsChart" viewBox="0 0 640 360" role="img" aria-label="Games won within a shot budget"></svg>
       <div id="bsTip" class="tip" hidden></div>
     </div>
+    <p class="callout" id="bsChartEmpty" hidden>No results for this setup yet. Run the quick simulation above to see how the strategies compare here.</p>
     <details class="tableview"><summary>Table view</summary><div id="bsTable"></div></details>
   </section>
 
@@ -320,7 +336,7 @@
 
   <section class="card prose">
     <h2>3 · Why the most informative shot is a trap here</h2>
-    <p>In hangman a right guess is free and only misses count. In Battleship <b>every shot counts</b>, hit or miss. A square that is a certain hit carries 0 bits (you learn nothing you did not know), yet you still have to shoot it to win. A strategy that chases bits avoids those certain hits and wastes shots on uncertain squares. On the Strategy bench that is why "Most information" finishes in about 80 shots while "Best odds" needs about 45.</p>
+    <p>In hangman a right guess is free and only misses count. In Battleship <b>every shot counts</b>, hit or miss. A square that is a certain hit carries 0 bits (you learn nothing you did not know), yet you still have to shoot it to win. A strategy that chases bits avoids those certain hits and wastes shots on uncertain squares. On the classic setup that is why "Most information" finishes in about <b id="bshMeanInfo">80</b> shots while "Best odds" needs about <b id="bshMeanBest">45</b>.</p>
     <p>The best simple rule is to shoot where a ship is most likely to be. The hunt and target method does it with a checkerboard and by circling hits; counting placements does it with exact arithmetic; sampling does it by counting worlds.</p>
   </section>
 </div>

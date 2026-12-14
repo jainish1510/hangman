@@ -7,10 +7,10 @@ const GAMES = +process.env.GAMES || 300;
 const SAMPLES = +process.env.SAMPLES || 150;
 const SEED = 20261214;
 const strategies = Object.keys(B.STRATEGIES);
-const out = { games: GAMES, samples: SAMPLES, seed: SEED, strategies, counts: {}, mean: {}, totalBits: B.estimateTotalBits(B.rng(SEED), 400000) };
+const out = { size: B.SIZE, sizes: B.FLEET.map((f) => f.size), games: GAMES, samples: SAMPLES, seed: SEED, strategies, counts: {}, mean: {}, totalBits: B.estimateTotalBits(B.rng(SEED), 100000) };
 const t0 = Date.now();
 for (const s of strategies) {
-  const hist = Array(101).fill(0);
+  const hist = Array(B.N + 1).fill(0);
   let sum = 0;
   for (let g = 0; g < GAMES; g++) {
     const layout = B.randomLayout(B.rng(SEED + g));   // layout g is the same for every strategy

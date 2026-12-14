@@ -8,34 +8,54 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Battleship = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
-  const SIZE = 10, N = 100;
-  const FLEET = [
-    { id: 'carrier', name: 'Carrier', size: 5 },
-    { id: 'battleship', name: 'Battleship', size: 4 },
-    { id: 'cruiser', name: 'Cruiser', size: 3 },
-    { id: 'submarine', name: 'Submarine', size: 3 },
-    { id: 'destroyer', name: 'Destroyer', size: 2 },
-  ];
-  const SHIP_INDEX = Object.fromEntries(FLEET.map((s, i) => [s.id, i]));
-  const COLS = 'ABCDEFGHIJ';
+  // The board and fleet are configurable: call configure({ size, sizes }) to change them.
+  // Everything below reads these live values, and the exported object is updated in place.
+  const api = {};
+  let SIZE = 10, N = 100, FLEET = [], SHIP_INDEX = {}, PLACE = [], COVER = [];
+  const COLS = 'ABCDEFGHIJKLMNO';
+  const SHIP_NAMES = {
+    1: ['Scout', 'Dinghy', 'Raft'], 2: ['Destroyer', 'Patrol boat', 'Skiff'], 3: ['Cruiser', 'Submarine', 'Corvette'],
+    4: ['Battleship', 'Frigate', 'Gunboat'], 5: ['Carrier', 'Liner', 'Barge'], 6: ['Dreadnought', 'Flagship', 'Galleon'],
+    7: ['Leviathan', 'Titan', 'Behemoth'], 8: ['Colossus', 'Goliath', 'Mammoth'],
+  };
+  const PRESETS = {
+    classic: { name: 'Classic (5, 4, 3, 3, 2)', sizes: [5, 4, 3, 3, 2] },
+    quick: { name: 'Quick (3, 2, 2)', sizes: [3, 2, 2] },
+    mini: { name: 'Mini (3, 2)', sizes: [3, 2] },
+    big: { name: 'Big fleet (6, 5, 4, 3, 3, 2)', sizes: [6, 5, 4, 3, 3, 2] },
+  };
+  // Ships from a list of sizes (largest first). Names come from a table; repeats use the next name.
+  function makeFleet(sizes) {
+    const seen = {};
+    return sizes.slice().sort((a, b) => b - a).map((size, i) => {
+      const n = (seen[size] = (seen[size] || 0) + 1) - 1;
+      const pool = SHIP_NAMES[size] || ['Ship ' + size];
+      return { id: 's' + i, name: pool[n] || `${pool[0]} ${n + 1}`, size };
+    });
+  }
+  function configure({ size = 10, sizes = PRESETS.classic.sizes } = {}) {
+    SIZE = size; N = size * size;
+    FLEET = makeFleet(sizes);
+    SHIP_INDEX = Object.fromEntries(FLEET.map((f, i) => [f.id, i]));
+    // Every way each ship can sit on the board: PLACE[shipIndex] = array of arrays of cell indices.
+    PLACE = FLEET.map((f) => {
+      const out = [];
+      for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+        if (c + f.size <= SIZE) out.push(Array.from({ length: f.size }, (_, k) => r * SIZE + c + k));
+        if (f.size > 1 && r + f.size <= SIZE) out.push(Array.from({ length: f.size }, (_, k) => (r + k) * SIZE + c));
+      }
+      return out;
+    });
+    // COVER[shipIndex][cell] = the placements of that ship that include the cell.
+    COVER = PLACE.map((list) => {
+      const by = Array.from({ length: N }, () => []);
+      for (const p of list) for (const c of p) by[c].push(p);
+      return by;
+    });
+    Object.assign(api, { SIZE, N, FLEET, SHIP_INDEX, PLACE, COVER, OUTCOMES: 2 + FLEET.length, COLS: COLS.slice(0, SIZE) });
+  }
   const cellName = (i) => COLS[i % SIZE] + (Math.floor(i / SIZE) + 1);
   const rowOf = (i) => Math.floor(i / SIZE), colOf = (i) => i % SIZE;
-
-  // Every way each ship can sit on the board: PLACE[shipIndex] = array of arrays of cell indices.
-  const PLACE = FLEET.map((s) => {
-    const out = [];
-    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
-      if (c + s.size <= SIZE) out.push(Array.from({ length: s.size }, (_, k) => r * SIZE + c + k));
-      if (r + s.size <= SIZE) out.push(Array.from({ length: s.size }, (_, k) => (r + k) * SIZE + c));
-    }
-    return out;
-  });
-  // COVER[shipIndex][cell] = the placements of that ship that include the cell.
-  const COVER = PLACE.map((list) => {
-    const by = Array.from({ length: N }, () => []);
-    for (const p of list) for (const c of p) by[c].push(p);
-    return by;
-  });
 
   function rng(seed) { // mulberry32: small, fast, reproducible
     return () => {
@@ -136,8 +156,8 @@
   // ---------- what each possible shot would tell us ----------
   // For every cell not yet shot: chance of a hit, of sinking each ship, bits of information.
   // Outcomes of a shot: 0 = miss, 1 = hit (ship not sunk), 2 + k = hit that sinks ship k.
-  const OUTCOMES = 2 + FLEET.length;
   function analyze(state, layouts) {
+    const OUTCOMES = 2 + FLEET.length;
     const n = layouts.length;
     const cells = state.cells;
     const counts = new Float64Array(N * OUTCOMES);
@@ -271,22 +291,29 @@
   }
 
   // ---------- how many layouts are there? ----------
-  // Estimate log2 of the number of legal fleet layouts: (placement choices) x (chance none overlap).
-  function estimateTotalBits(rand, trials = 200000) {
-    let okc = 0;
+  // Estimate log2 of the number of legal fleet layouts. Place the ships one at a time at random among the
+  // spots still free and multiply the number of choices at each step; the average of that product over many
+  // tries is an unbiased estimate of the count.
+  function estimateTotalBits(rand, trials = 3000) {
+    let sum = 0;
     const occ = new Uint8Array(N);
     for (let t = 0; t < trials; t++) {
-      occ.fill(0); let good = true;
-      for (let k = 0; k < FLEET.length && good; k++) {
-        const p = pickOne(PLACE[k], rand);
-        for (const c of p) { if (occ[c]) { good = false; break; } occ[c] = 1; }
+      occ.fill(0);
+      let w = 1;
+      for (let k = 0; k < FLEET.length && w > 0; k++) {
+        const free = PLACE[k].filter((p) => p.every((c) => !occ[c]));
+        if (!free.length) { w = 0; break; }
+        w *= free.length;
+        for (const c of pickOne(free, rand)) occ[c] = 1;
       }
-      if (good) okc++;
+      sum += w;
     }
-    const choices = PLACE.reduce((a, l) => a * l.length, 1);
-    return Math.log2(choices) + Math.log2(okc / trials);
+    return sum > 0 ? Math.log2(sum / trials) : 0;
   }
 
-  return { SIZE, N, FLEET, SHIP_INDEX, COLS, STRATEGIES, PLACE, COVER, OUTCOMES, cellName, rowOf, colOf, rng, newState, cloneState, afloat, allSunk,
-    sunkCandidates, claimedCells, claimedShips, sample, analyze, density, pickShot, pickFromAnalysis, randomLayout, applyShot, playGame, estimateTotalBits, unknownCells };
+  Object.assign(api, { PRESETS, STRATEGIES, makeFleet, configure, cellName, rowOf, colOf, rng, newState, cloneState, afloat, allSunk,
+    sunkCandidates, claimedCells, claimedShips, sample, analyze, density, pickShot, pickFromAnalysis, randomLayout, applyShot, playGame,
+    estimateTotalBits, unknownCells, getConfig: () => ({ size: SIZE, sizes: FLEET.map((f) => f.size) }) });
+  configure();
+  return api;
 });

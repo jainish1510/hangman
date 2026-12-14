@@ -1,10 +1,79 @@
-// Battleship pages: solver (board, heatmap, split view, funnel), strategy bench (chart, race), how it works.
+// Battleship pages: setup, solver (board, heatmap, split view, funnel), strategy bench (chart, race), how it works.
 (function () {
   const B = window.Battleship;
-  const { $, $$, fmt, pct, plural, countTo, tween, marker } = window.UI;
-  const SIM = window.BS_SIM;
-  const TOTAL_BITS = SIM ? SIM.totalBits : 34.8;
-  const letterOf = (i) => B.FLEET[i].name[0];
+  const { $, $$, fmt, pct, plural, countTo, marker } = window.UI;
+  const SIM = window.BS_SIM;                       // precomputed for the classic 10x10 game only
+  const CLASSIC = { size: 10, sizes: [5, 4, 3, 3, 2] };
+
+  // ---------------------------------------------------------------------
+  // Shared setup: board size + fleet
+  // ---------------------------------------------------------------------
+  const cfg = { size: 10, sizes: CLASSIC.sizes.slice(), preset: 'classic' };
+  const listeners = [];
+  const cellsOf = (sizes) => sizes.reduce((a, b) => a + b, 0);
+  const isClassic = () => cfg.size === CLASSIC.size && cfg.sizes.length === CLASSIC.sizes.length && cfg.sizes.every((s, i) => s === CLASSIC.sizes[i]);
+  const MAX_SHIPS = 8, MAX_SHIP = 8, MAX_FILL = 0.4;
+  const maxCells = () => Math.floor(cfg.size * cfg.size * MAX_FILL);
+  let bitsCache = {};
+  function totalBits() {
+    if (isClassic() && SIM) return SIM.totalBits;
+    const key = cfg.size + ':' + cfg.sizes.join(',');
+    if (!(key in bitsCache)) bitsCache[key] = B.estimateTotalBits(B.rng(5), 2500);
+    return bitsCache[key];
+  }
+  // Ship marks on the board: the initial letter when all initials differ, else the ship number.
+  function sym(k) {
+    const ini = B.FLEET.map((f) => f.name[0]);
+    return new Set(ini).size === ini.length ? ini[k] : String(k + 1);
+  }
+  function fit() { // trim the fleet until it fits the board
+    cfg.sizes = cfg.sizes.map((s) => Math.min(s, cfg.size, MAX_SHIP)).sort((a, b) => b - a);
+    while (cfg.sizes.length > 1 && cellsOf(cfg.sizes) > maxCells()) cfg.sizes.pop();
+    while (cellsOf(cfg.sizes) > maxCells() && cfg.sizes[0] > 1) cfg.sizes[0]--;
+    cfg.sizes.sort((a, b) => b - a);
+  }
+  function renderSetup() {
+    $('#bsSize').innerHTML = Array.from({ length: 8 }, (_, i) => i + 5).map((n) => `<option value="${n}" ${n === cfg.size ? 'selected' : ''}>${n} × ${n}</option>`).join('');
+    $('#bsPreset').innerHTML = Object.entries(B.PRESETS).map(([k, v]) => `<option value="${k}" ${k === cfg.preset ? 'selected' : ''}>${v.name}</option>`).join('') + `<option value="custom" ${cfg.preset === 'custom' ? 'selected' : ''}>Custom</option>`;
+    const fleet = B.makeFleet(cfg.sizes), room = maxCells() - cellsOf(cfg.sizes);
+    $('#bsShips').innerHTML = fleet.map((f, i) => `<span class="shipchip" title="${f.name}">
+        <span class="sname">${f.name}</span><span class="blocks" aria-hidden="true">${'<i></i>'.repeat(f.size)}</span>
+        <span class="sctl"><button data-sd="${i}" aria-label="Make the ${f.name} smaller" ${f.size <= 1 ? 'disabled' : ''}>−</button><b>${f.size}</b>
+        <button data-su="${i}" aria-label="Make the ${f.name} bigger" ${f.size >= Math.min(cfg.size, MAX_SHIP) || room < 1 ? 'disabled' : ''}>+</button>
+        <button data-sx="${i}" aria-label="Remove the ${f.name}" ${fleet.length <= 1 ? 'disabled' : ''}>✕</button></span></span>`).join('')
+      + `<button id="bsAdd" ${fleet.length >= MAX_SHIPS || room < 1 ? 'disabled' : ''}>+ Add ship</button>`;
+    const cells = cellsOf(cfg.sizes), N = cfg.size * cfg.size;
+    $('#bsSetupInfo').innerHTML = `${cfg.size}×${cfg.size} board · ${plural(cfg.sizes.length, 'ship')} covering ${cells} of ${N} squares (${pct(cells / N)}) · about 2^${totalBits().toFixed(1)} possible layouts.
+      <span class="muted">Changing the setup starts a new game. Limits: up to ${MAX_SHIPS} ships, each up to ${MAX_SHIP} long, covering at most ${pct(MAX_FILL)} of the board.</span>`;
+  }
+  function applyConfig() {
+    fit();
+    cfg.preset = Object.entries(B.PRESETS).find(([, v]) => v.sizes.join() === cfg.sizes.join())?.[0] || 'custom';
+    B.configure({ size: cfg.size, sizes: cfg.sizes });
+    renderSetup();
+    listeners.forEach((f) => f());
+  }
+  function initSetup() {
+    $('#bsSize').onchange = (e) => { cfg.size = +e.target.value; applyConfig(); };
+    $('#bsPreset').onchange = (e) => {
+      cfg.preset = e.target.value;
+      if (cfg.preset !== 'custom') cfg.sizes = B.PRESETS[cfg.preset].sizes.slice();
+      applyConfig();
+    };
+    $('#bsSetup').addEventListener('click', (ev) => {
+      const t = ev.target.closest('button'); if (!t) return;
+      const d = t.dataset;
+      if (d.sd !== undefined) cfg.sizes[+d.sd]--;
+      else if (d.su !== undefined) cfg.sizes[+d.su]++;
+      else if (d.sx !== undefined) cfg.sizes.splice(+d.sx, 1);
+      else if (t.id === 'bsAdd') cfg.sizes.push(Math.max(1, Math.min(2, maxCells() - cellsOf(cfg.sizes))));
+      else return;
+      cfg.sizes = B.makeFleet(cfg.sizes).map((f) => f.size);   // sorted, largest first
+      cfg.preset = Object.entries(B.PRESETS).find(([, v]) => v.sizes.join() === cfg.sizes.join())?.[0] || 'custom';
+      applyConfig();
+    });
+    renderSetup();
+  }
 
   // Blue ramp by value / max (same look as the hangman heatmap).
   function shade(v, max) {
@@ -13,7 +82,8 @@
     const l = dark ? 20 + t * 45 : 96 - t * 52;
     return { bg: `hsl(222 70% ${l}%)`, fg: (dark ? l > 45 : l > 62) ? '#10131a' : '#fff' };
   }
-  const shipBlocks = (size) => '<i></i>'.repeat(size);
+  const boardHeader = () => '<span class="bh"></span>' + [...B.COLS].map((l) => `<span class="bh">${l}</span>`).join('');
+  const sizeClass = (el) => { el.style.setProperty('--bn', B.SIZE); el.dataset.n = B.SIZE; };
 
   // =====================================================================
   // SOLVER
@@ -26,7 +96,7 @@
     function newGame() {
       state = B.newState();
       log = [{ cells: state.cells.slice(), sunk: {}, label: 'Start', kind: 'start', cum: 0 }];
-      st.sel = null; st.open = null;
+      st.sel = null; st.open = null; st.metric = 'hit';
     }
     const shots = () => log.length - 1;
 
@@ -43,7 +113,6 @@
       else best = B.pickShot(state, st.strategy === 'hunt' ? 'hunt' : 'density', rand);
     }
 
-    // ---- metric for colouring ----
     function metricOptions() {
       const o = [['hit', 'Hit chance'], ['bits', 'Bits of information'], ['dens', 'Placement count (no sampling)']];
       for (const k of B.afloat(state)) o.push(['ship:' + k, B.FLEET[k].name + ' only']);
@@ -64,21 +133,20 @@
       return v > 0 && v < 0.005 ? '<1' : String(Math.round(v * 100));
     }
 
-    // ---- board ----
     function buildBoard() {
-      board = $('#bsBoard');
-      let s = '<span class="bh"></span>' + [...B.COLS].map((l) => `<span class="bh">${l}</span>`).join('');
+      board = $('#bsBoard'); sizeClass(board);
+      let s = boardHeader();
       for (let r = 0; r < B.SIZE; r++) {
         s += `<span class="bh">${r + 1}</span>`;
         for (let c = 0; c < B.SIZE; c++) s += `<button class="bc" data-c="${r * B.SIZE + c}"><span class="bv"></span></button>`;
       }
       board.innerHTML = s;
+      board.setAttribute('aria-label', `${B.SIZE} by ${B.SIZE} board`);
     }
     function renderBoard() {
       const owner = B.claimedShips(state);
       let max = 0, maxD = 0;
       for (let c = 0; c < B.N; c++) if (!state.cells[c]) { max = Math.max(max, value(c)); maxD = Math.max(maxD, dens[c]); }
-      const inspect = st.sel;
       $$('.bc', board).forEach((el) => {
         const c = +el.dataset.c, v = state.cells[c], nm = B.cellName(c);
         const bv = el.firstChild;
@@ -87,7 +155,7 @@
         else if (v === 2) {
           const k = owner[c];
           cls += k >= 0 ? ' sunk' : ' hit';
-          bv.textContent = k >= 0 ? letterOf(k) : '✕';
+          bv.textContent = k >= 0 ? sym(k) : '✕';
           el.style.background = ''; el.style.color = '';
           el.setAttribute('aria-label', nm + (k >= 0 ? ': part of the sunk ' + B.FLEET[k].name : ': hit'));
         } else {
@@ -97,13 +165,12 @@
           el.setAttribute('aria-label', `${nm}: ${an ? pct(an.cells[c].pHit) + ' hit chance' : 'not shot'}${best === c ? ', recommended' : ''}`);
         }
         if (best === c) cls += ' best';
-        if (inspect === c) cls += ' sel';
+        if (st.sel === c) cls += ' sel';
         if (log.length > 1 && log[log.length - 1].cell === c) cls += ' last';
         el.className = cls;
       });
     }
 
-    // ---- shot panel ----
     function renderPanel() {
       const p = $('#bsPanel'), c = st.sel;
       if (c === null) { p.hidden = true; return; }
@@ -123,11 +190,10 @@
       }
     }
 
-    // ---- fleet ----
     function renderFleet() {
       $('#bsFleet').innerHTML = B.FLEET.map((s) => {
         const sunk = s.id in state.sunk;
-        return `<div class="ship ${sunk ? 'sunk' : 'afloat'}" title="${s.name}, ${s.size} squares"><b>${s.name}</b><span class="blocks" aria-hidden="true">${shipBlocks(s.size)}</span><em>${sunk ? 'Sunk' : 'Afloat'}</em></div>`;
+        return `<div class="ship ${sunk ? 'sunk' : 'afloat'}" title="${s.name}, ${s.size} squares"><b>${s.name}</b><span class="blocks" aria-hidden="true">${'<i></i>'.repeat(s.size)}</span><em>${sunk ? 'Sunk' : 'Afloat'}</em></div>`;
       }).join('');
       const hits = state.cells.reduce((a, v) => a + (v === 2), 0), misses = state.cells.reduce((a, v) => a + (v === 1), 0);
       $('#bsCount').textContent = `Shots ${shots()} · hits ${hits} · misses ${misses}`;
@@ -136,13 +202,12 @@
         : `Colour = ${$('#bsMetric').selectedOptions[0] ? $('#bsMetric').selectedOptions[0].textContent.toLowerCase() : ''}, estimated from ${fmt(layouts.length)} sampled fleets that fit everything you reported. ★ = suggested shot. Tap a square to enter its result.`;
     }
 
-    // ---- best card ----
     function renderBest() {
       const main = $('#bsBestMain'), alt = $('#bsBestAlt');
       const strat = B.STRATEGIES[st.strategy];
       if (B.allSunk(state)) {
         main.hidden = true; alt.hidden = false;
-        alt.innerHTML = `<h2>Fleet sunk</h2><p class="why ok-box">All five ships went down in <b>${shots()}</b> shots.</p>`; return;
+        alt.innerHTML = `<h2>Fleet sunk</h2><p class="why ok-box">All ${B.FLEET.length === 1 ? 'the' : B.FLEET.length} ship${B.FLEET.length === 1 ? '' : 's'} went down in <b>${shots()}</b> shots.</p>`; return;
       }
       if (impossible) {
         main.hidden = true; alt.hidden = false;
@@ -168,7 +233,6 @@
       countTo($('#bsAfloat'), B.afloat(state).length, (v) => String(Math.round(v)));
     }
 
-    // ---- split view ----
     const outcomeLabel = (j) => (j === 0 ? 'Miss · empty water' : j === 1 ? 'Hit · ship not sunk' : `Hit · sinks the ${B.FLEET[j - 2].name}`);
     const outcomeOf = (L, c) => {
       const k = L.grid[c]; if (k < 0) return 0;
@@ -183,7 +247,7 @@
       const groups = e.counts.map((x, j) => ({ j, x })).filter((g) => g.x > 0).sort((a, b) => b.x - a.x);
       el.innerHTML = `
         <h2>Split view · shot at ${nm}</h2>
-        <p class="hint" style="margin-top:0">Each dot is ${per === 1 ? 'one sampled fleet' : fmt(per) + ' sampled fleets'}. The shot sorts the ${fmt(n)} fleets into ${groups.length} groups by what the game would answer. ${e.bits.toFixed(2)} bits · a preview until you apply a result.</p>
+        <p class="hint" style="margin-top:0">Each dot is ${per === 1 ? 'one sampled fleet' : fmt(per) + ' sampled fleets'}. The shot sorts the ${fmt(n)} fleets into ${groups.length} group${groups.length === 1 ? '' : 's'} by what the game would answer. ${e.bits.toFixed(2)} bits · a preview until you apply a result.</p>
         <div class="stack" role="img" aria-label="${groups.map((g) => outcomeLabel(g.j) + ' ' + pct(g.x / n)).join(', ')}">${groups.map((g) => `<i class="o${g.j === 0 ? 'm' : g.j === 1 ? 'h' : 's'}" style="flex:${g.x}" title="${outcomeLabel(g.j)}"></i>`).join('')}</div>
         ${groups.map((g, i) => groupHtml(g, c, n, per, i)).join('')}
         <p class="legend">Gray squares = miss. Blue dots = hit, ship still afloat. Dark dots = the shot sinks a ship.</p>`;
@@ -206,14 +270,13 @@
         <div class="dots" aria-hidden="true">${'<i class="dot"></i>'.repeat(Math.max(1, Math.round(g.x / per)))}</div>${body}</div>`;
     }
 
-    // ---- funnel ----
     function renderFunnel() {
-      const box = $('#bsFunnel');
-      const rows = log.map((e, i) => ({ ...e, i, remain: Math.max(0, TOTAL_BITS - e.cum) }));
+      const box = $('#bsFunnel'), TOTAL = totalBits();
+      const rows = log.map((e, i) => ({ ...e, i, remain: Math.max(0, TOTAL - e.cum) }));
       const c = st.sel !== null && !state.cells[st.sel] ? st.sel : best;
       if (an && c !== null && c !== undefined && an.cells[c] && !B.allSunk(state)) {
         const last = log[log.length - 1];
-        rows.push({ ghost: true, kind: 'ghost', label: `If you shoot ${B.cellName(c)}`, remain: Math.max(0, TOTAL_BITS - last.cum - an.cells[c].bits), delta: an.cells[c].bits, i: log.length });
+        rows.push({ ghost: true, kind: 'ghost', label: `If you shoot ${B.cellName(c)}`, remain: Math.max(0, TOTAL - last.cum - an.cells[c].bits), delta: an.cells[c].bits, i: log.length });
       }
       while (box.children.length < rows.length) {
         const r = document.createElement('button'); r.className = 'frow';
@@ -226,7 +289,7 @@
         el.disabled = !!r.ghost || current;
         el.dataset.step = r.ghost ? '' : r.i;
         el.querySelector('.fl').textContent = r.label;
-        el.querySelector('i').style.width = Math.max(2, (r.remain / TOTAL_BITS) * 100) + '%';
+        el.querySelector('i').style.width = Math.max(2, (r.remain / TOTAL) * 100) + '%';
         const d = r.ghost ? r.delta : r.bitsGained;
         el.querySelector('.fn').textContent = (r.ghost ? '≈ ' : '') + '2^' + r.remain.toFixed(1) + (d ? `  −${d.toFixed(2)}b` : '');
         el.setAttribute('aria-label', `${r.label}: about 2 to the power ${r.remain.toFixed(1)} fleets left${current ? ' (current)' : r.ghost ? ' on average (preview)' : ', tap to go back to this step'}`);
@@ -245,7 +308,6 @@
       renderControls(); renderBoard(); renderPanel(); renderFleet(); renderBest(); renderSplit(); renderFunnel();
     }
 
-    // ---- committing results ----
     function shoot(cell, res) {
       const k = res.startsWith('sunk:') ? B.SHIP_INDEX[res.slice(5)] : -1;
       const j = res === 'miss' ? 0 : res === 'hit' ? 1 : 2 + k;
@@ -268,6 +330,7 @@
       state = { cells: log[i].cells.slice(), sunk: { ...log[i].sunk } };
       st.sel = null; st.open = null; render();
     }
+    function reset() { newGame(); buildBoard(); render(); }
 
     function init() {
       newGame(); buildBoard();
@@ -288,6 +351,7 @@
         else if (t.dataset.step) goTo(+t.dataset.step);
       });
       matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
+      listeners.push(reset);
       render();
     }
     return { init, onShow() {} };
@@ -305,22 +369,47 @@
 
   const BsBench = (function () {
     const bs = { budget: 50, visible: Object.fromEntries(STRATS.map((k) => [k, true])), hover: null, first: true };
-    const MIN = 17, MAX = 100;
-    let W = 640, H = 360;
+    let MIN = 17, MAX = 100, W = 640, H = 360;
     const M = { l: 46, r: 16, t: 14, b: 44 };
-    const cum = {};
-    if (SIM) for (const k of STRATS) { let c = 0; cum[k] = SIM.counts[k].map((x) => (c += x) / SIM.games); }
-    const rate = (k, s) => cum[k][Math.min(MAX, Math.max(0, s))];
+    let data = null;              // { games, counts, mean } for the current setup, or null
+    const live = {};              // quick simulations by setup key
+    let cum = {};
+    const key = () => cfg.size + ':' + cfg.sizes.join(',');
+
+    function setData(d) {
+      data = d; cum = {};
+      if (d) for (const k of STRATS) { let c = 0; cum[k] = d.counts[k].map((x) => (c += x) / d.games); }
+    }
+    const rate = (k, s) => cum[k][Math.min(B.N, Math.max(0, s))];
     const px = (s) => M.l + ((s - MIN) / (MAX - MIN)) * (W - M.l - M.r);
     const py = (v) => M.t + (1 - v) * (H - M.t - M.b);
 
+    function loadForSetup() {
+      MIN = cellsOf(cfg.sizes); MAX = B.N;
+      const sl = $('#bsBudget'); sl.min = MIN; sl.max = MAX;
+      bs.budget = Math.max(MIN, Math.min(MAX, Math.round(MIN + (MAX - MIN) * 0.4))); sl.value = bs.budget;
+      setData(isClassic() && SIM ? SIM : live[key()] || null);
+      bs.first = true; bs.hover = null;
+      $('#bsBoardDesc').textContent = `${cfg.size}×${cfg.size} board with ${cfg.sizes.length} ships (${cfg.sizes.join(', ')})`;
+      $('#bsMinShots').textContent = MIN;
+      $('#bsGames').textContent = data ? data.games : '';
+      $('#bsSimBar').hidden = isClassic() && !!SIM;
+      $('#bsSimNote').textContent = data ? `Quick simulation for this setup: ${data.games} games per strategy.` : 'The charts below were precomputed for the classic game (10×10, ships 5-4-3-3-2). For this setup, run a quick simulation.';
+      $('#bsChartWrap').hidden = !data;
+      $('#bsChartEmpty').hidden = !!data;
+      $('#bsLegend').hidden = !data;
+      $('#bsTable').innerHTML = '';
+    }
+
     function draw() {
+      if (!data) return;
       const svg = $('#bsChart'), cw = $('#bsChartWrap').clientWidth;
       W = Math.max(300, Math.min(760, cw || 640)); H = W < 500 ? 300 : 360; M.l = W < 500 ? 40 : 46;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       let s = '';
       for (const v of [0, 0.25, 0.5, 0.75, 1]) s += `<line x1="${M.l}" x2="${W - M.r}" y1="${py(v)}" y2="${py(v)}" class="grid"/><text x="${M.l - 8}" y="${py(v) + 4}" text-anchor="end" class="axis">${v * 100}%</text>`;
-      for (const x of [17, 30, 40, 50, 60, 70, 80, 90, 100]) s += `<text x="${px(x)}" y="${H - M.b + 18}" text-anchor="middle" class="axis">${x}</text>`;
+      const ticks = [...new Set([MIN, ...[0.25, 0.5, 0.75].map((f) => Math.round(MIN + (MAX - MIN) * f)), MAX])];
+      for (const x of ticks) s += `<text x="${px(x)}" y="${H - M.b + 18}" text-anchor="middle" class="axis">${x}</text>`;
       s += `<text x="${(M.l + W - M.r) / 2}" y="${H - 6}" text-anchor="middle" class="axtitle">Shots allowed</text>`;
       if (W >= 500) s += `<text transform="translate(12 ${(M.t + H - M.b) / 2}) rotate(-90)" text-anchor="middle" class="axtitle">Games won</text>`;
       s += `<line x1="${px(bs.budget)}" x2="${px(bs.budget)}" y1="${M.t}" y2="${H - M.b}" class="cross budget"/>`;
@@ -337,16 +426,18 @@
       bs.first = false;
     }
     function legend() {
+      if (!data) return;
       $('#bsLegend').innerHTML = STRATS.map((k) => `<button class="lg" data-lg="${k}" aria-pressed="${bs.visible[k]}">
         <svg width="26" height="14" viewBox="0 0 26 14" aria-hidden="true"><path d="M1 7H25" stroke="${BSER[k].color}" stroke-width="2.5" stroke-linecap="round"/>${marker(BSER[k].shape, 13, 7, 8, BSER[k].color)}</svg>
         ${sName(k)} <b>${pct(rate(k, bs.budget))}</b></button>`).join('');
       $('#bsBudgetOut').textContent = bs.budget;
     }
     function table() {
-      const b = [20, 30, 40, 50, 60, 70, 80, 90, 100];
+      if (!data) return;
+      const b = [0.2, 0.4, 0.6, 0.8, 1].map((f) => Math.round(MIN + (MAX - MIN) * f));
       $('#bsTable').innerHTML = `<table><thead><tr><th>Shots allowed</th>${STRATS.map((k) => `<th>${sName(k)}</th>`).join('')}</tr></thead><tbody>
         ${b.map((x) => `<tr><th>${x}</th>${STRATS.map((k) => `<td>${pct(rate(k, x))}</td>`).join('')}</tr>`).join('')}
-        <tr><th>Average shots</th>${STRATS.map((k) => `<td>${SIM.mean[k].toFixed(1)}</td>`).join('')}</tr></tbody></table>`;
+        <tr><th>Average shots</th>${STRATS.map((k) => `<td>${data.mean[k].toFixed(1)}</td>`).join('')}</tr></tbody></table>`;
     }
     function tip(s) {
       const tp = $('#bsTip'), wrap = $('#bsChartWrap');
@@ -360,22 +451,54 @@
       const r = $('#bsChart').getBoundingClientRect(), x = ((clientX - r.left) / r.width) * W;
       return Math.max(MIN, Math.min(MAX, Math.round(MIN + ((x - M.l) / (W - M.l - M.r)) * (MAX - MIN))));
     }
+    const refresh = () => { legend(); draw(); table(); };
+
+    // ---- quick simulation for custom setups (runs in small slices so the page stays responsive) ----
+    let simRun = 0;
+    function runSim() {
+      const games = +$('#bsSimGames').value, id = ++simRun, k0 = key();
+      const counts = Object.fromEntries(STRATS.map((k) => [k, Array(B.N + 1).fill(0)]));
+      const sums = Object.fromEntries(STRATS.map((k) => [k, 0]));
+      const total = games * STRATS.length;
+      let done = 0, si = 0, g = 0;
+      $('#bsSimBtn').disabled = true;
+      const prog = $('#bsSimProg'); prog.hidden = false; prog.max = total; prog.value = 0;
+      const step = () => {
+        if (id !== simRun || key() !== k0) { $('#bsSimBtn').disabled = false; prog.hidden = true; return; } // setup changed: abandon
+        const t0 = performance.now();
+        while (si < STRATS.length && performance.now() - t0 < 30) {
+          const strat = STRATS[si], rand = B.rng(77 * 1000 + g);
+          const layout = B.randomLayout(B.rng(20261214 + g));
+          const n = B.playGame(layout, strat, B.rng(99 + g), { n: 80 }).count;
+          counts[strat][n]++; sums[strat] += n; done++;
+          if (++g >= games) { g = 0; si++; }
+        }
+        prog.value = done;
+        if (si < STRATS.length) { setTimeout(step, 0); return; }
+        live[k0] = { games, counts, mean: Object.fromEntries(STRATS.map((k) => [k, sums[k] / games])) };
+        $('#bsSimBtn').disabled = false; prog.hidden = true;
+        loadForSetup(); refresh();
+      };
+      setTimeout(step, 0);
+    }
 
     // ---- race ----
-    const R = { seed: 7, layout: null, traces: {}, t: 0, T: 0, timer: null, cells: {}, ready: false };
+    const R = { seed: 7, layout: null, traces: {}, t: 0, T: 0, timer: null, cells: {}, ready: false, token: 0 };
     function buildLanes() {
       $('#bsLanes').innerHTML = STRATS.map((k) => `<div class="lane" data-lane="${k}">
         <div class="lhead"><svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true">${marker(BSER[k].shape, 9, 7, 9, BSER[k].color)}</svg><b>${sName(k)}</b><span class="lstat"></span></div>
-        <div class="mini">${Array.from({ length: 100 }, () => '<i class="mc"></i>').join('')}</div>
+        <div class="mini" style="--bn:${B.SIZE}">${Array.from({ length: B.N }, () => '<i class="mc"></i>').join('')}</div>
         <div class="lmeta"></div></div>`).join('');
       for (const k of STRATS) R.cells[k] = $$(`#bsLanes .lane[data-lane="${k}"] .mc`);
     }
     function newFleet(seed) {
       stop(); R.seed = seed; R.ready = false; R.t = 0;
+      const token = ++R.token;
       R.layout = B.randomLayout(B.rng(seed));
       R.traces = {}; $('#bsRMsg').textContent = 'Working out each strategy’s shots…';
       let i = 0;
       const next = () => {
+        if (token !== R.token) return;
         if (i >= STRATS.length) { R.ready = true; R.T = Math.max(...STRATS.map((k) => R.traces[k].count)); $('#bsRMsg').textContent = ''; paint(); return; }
         const k = STRATS[i++];
         R.traces[k] = B.playGame(R.layout, k, B.rng(seed * 31 + i), { n: 120 });
@@ -388,7 +511,7 @@
       for (const k of STRATS) {
         const els = R.cells[k], tr = R.traces[k];
         const n = tr ? Math.min(R.t, tr.count) : 0;
-        for (let c = 0; c < 100; c++) { els[c].className = 'mc' + (show && R.layout.grid[c] >= 0 ? ' fleet' : ''); els[c].textContent = ''; }
+        for (let c = 0; c < B.N; c++) { els[c].className = 'mc' + (show && R.layout.grid[c] >= 0 ? ' fleet' : ''); els[c].textContent = ''; }
         let sunk = 0;
         for (let i = 0; i < n; i++) {
           const s = tr.shots[i], el = els[s.cell];
@@ -400,7 +523,7 @@
         const lane = $(`#bsLanes .lane[data-lane="${k}"]`), done = tr && n >= tr.count;
         lane.classList.toggle('won', !!done);
         $('.lstat', lane).textContent = !tr ? 'thinking…' : done ? `Won in ${tr.count} shots` : `${n} shots`;
-        $('.lmeta', lane).textContent = tr ? `Ships sunk ${sunk} of 5` : '';
+        $('.lmeta', lane).textContent = tr ? `Ships sunk ${sunk} of ${B.FLEET.length}` : '';
       }
       const fin = R.ready && R.t >= R.T;
       $('#bsRSummary').textContent = !R.ready ? '' : fin
@@ -419,20 +542,18 @@
     }
 
     let started = false;
-    function onShow() {
-      if (started) return; started = true;
-      draw(); legend(); table(); buildLanes(); newFleet(R.seed);
-    }
+    function setup() { loadForSetup(); refresh(); buildLanes(); newFleet(R.seed); }
+    function onShow() { if (started) return; started = true; setup(); }
+    function reset() { simRun++; if (started) setup(); else loadForSetup(); }
     function init() {
       if (!SIM) return;
-      $('#bsGames').textContent = SIM.games;
       $('#bsBudget').oninput = (e) => { bs.budget = +e.target.value; legend(); draw(); };
       $('#bsLegend').onclick = (e) => { const b = e.target.closest('[data-lg]'); if (!b) return; bs.visible[b.dataset.lg] = !bs.visible[b.dataset.lg]; legend(); draw(); };
       const wrap = $('#bsChartWrap');
-      const hov = (e) => { bs.hover = at(e.clientX); draw(); tip(bs.hover); };
+      const hov = (e) => { if (!data) return; bs.hover = at(e.clientX); draw(); tip(bs.hover); };
       wrap.addEventListener('pointermove', hov);
       wrap.addEventListener('pointerdown', hov);
-      wrap.addEventListener('click', (e) => { $('#bsBudget').value = bs.budget = at(e.clientX); legend(); draw(); });
+      wrap.addEventListener('click', (e) => { if (!data) return; $('#bsBudget').value = bs.budget = at(e.clientX); legend(); draw(); });
       wrap.addEventListener('pointerleave', () => { bs.hover = null; $('#bsTip').hidden = true; draw(); });
       $('#bsChart').setAttribute('tabindex', '0');
       $('#bsChart').addEventListener('keydown', (e) => {
@@ -442,6 +563,7 @@
         }
       });
       window.addEventListener('resize', () => { if (!$('#page-bsbench').hidden) draw(); });
+      $('#bsSimBtn').onclick = runSim;
       $('#bsNew').onclick = () => newFleet(Math.floor(Math.random() * 1e6) + 1);
       $('#bsShowFleet').onchange = paint;
       $('#bsPlay').onclick = play;
@@ -449,6 +571,8 @@
       $('#bsBack').onclick = () => { stop(); R.t = Math.max(0, R.t - 1); paint(); };
       $('#bsRestart').onclick = () => { stop(); R.t = 0; paint(); };
       $('#bsSpeed').onchange = () => { if (R.timer) { stop(); play(); } };
+      listeners.push(reset);
+      loadForSetup();
     }
     return { init, onShow };
   })();
@@ -464,22 +588,24 @@
     }
     function render() {
       const k = $('#bshShip').value, a = counts(k), max = Math.max(...a);
-      const box = $('#bshBoard');
-      $$('.bc', box).forEach((el) => { const c = +el.dataset.c, sh = shade(a[c], max); el.style.background = sh.bg; el.style.color = sh.fg; el.firstChild.textContent = String(a[c]); });
+      $$('.bc', $('#bshBoard')).forEach((el) => { const c = +el.dataset.c, sh = shade(a[c], max); el.style.background = sh.bg; el.style.color = sh.fg; el.firstChild.textContent = String(a[c]); });
       const name = k === 'all' ? 'the whole fleet' : 'the ' + B.FLEET[+k].name;
       const total = k === 'all' ? B.PLACE.reduce((s, l) => s + l.length, 0) : B.PLACE[+k].length;
-      $('#bshNote').innerHTML = `For ${name}, the centre squares lie on up to <b>${fmt(max)}</b> placements, but a corner square only on <b>${fmt(a[0])}</b>. (${fmt(total)} placements in all.) The more placements a square is on, the more likely an unseen ship covers it.`;
+      $('#bshNote').innerHTML = `For ${name}, the busiest squares lie on up to <b>${fmt(max)}</b> placements, but a corner square only on <b>${fmt(a[0])}</b>. (${fmt(total)} placements in all.) The more placements a square is on, the more likely an unseen ship covers it.`;
     }
-    function init() {
-      let s = '<span class="bh"></span>' + [...B.COLS].map((l) => `<span class="bh">${l}</span>`).join('');
-      for (let r = 0; r < 10; r++) { s += `<span class="bh">${r + 1}</span>`; for (let c = 0; c < 10; c++) s += `<span class="bc" data-c="${r * 10 + c}"><span class="bv"></span></span>`; }
-      $('#bshBoard').innerHTML = s;
+    function build() {
+      const box = $('#bshBoard'); sizeClass(box);
+      let s = boardHeader();
+      for (let r = 0; r < B.SIZE; r++) { s += `<span class="bh">${r + 1}</span>`; for (let c = 0; c < B.SIZE; c++) s += `<span class="bc" data-c="${r * B.SIZE + c}"><span class="bv"></span></span>`; }
+      box.innerHTML = s;
       $('#bshShip').innerHTML = '<option value="all">Whole fleet</option>' + B.FLEET.map((f, i) => `<option value="${i}">${f.name} (${f.size})</option>`).join('');
-      $('#bshShip').onchange = render;
-      $('#bshTotal').textContent = '2^' + TOTAL_BITS.toFixed(1);
+      $('#bshTotal').textContent = '2^' + totalBits().toFixed(1);
+      if (SIM) { $('#bshMeanInfo').textContent = Math.round(SIM.mean.info); $('#bshMeanBest').textContent = Math.round(SIM.mean.sample); }
     }
+    function init() { build(); $('#bshShip').onchange = render; listeners.push(() => { build(); render(); }); }
     return { init, onShow: render };
   })();
 
+  window.BsSetup = { init: initSetup };
   window.BsLab = BsLab; window.BsBench = BsBench; window.BsHow = BsHow;
 })();
