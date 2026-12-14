@@ -1,0 +1,1 @@
+window.SD_SIM={"games":200,"xmin":0,"xmax":6,"counts":{"singles":[95,0,0,0,0,0,0,105],"pairs":[133,0,0,0,0,0,0,67],"xwing":[133,0,0,0,0,0,0,67],"guess":[152,30,4,2,7,1,2,2],"brute":[0,0,0,0,0,0,0,200]},"wins":{"singles":95,"pairs":133,"xwing":133,"guess":200,"brute":195},"source":"precomputed, about 24 clues"};

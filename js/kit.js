@@ -1,4 +1,4 @@
-// Shared pieces for the guessing-game pages (Wordle, Mastermind, Minesweeper):
+// Shared pieces for the guessing-game pages (Wordle, Mastermind, Minesweeper, Sudoku, Letter Boxed, Spelling Bee):
 // shrinking funnel, split view, and the strategy bench (win-rate chart + race).
 window.Kit = (function () {
   const { $, $$, fmt, pct, marker } = window.UI;
@@ -34,7 +34,7 @@ window.Kit = (function () {
       ${groups.map((g, i) => {
         const open = openId === g.id;
         return `<div class="group cg ${open ? 'open' : ''}" style="--gc:${g.colour};--d:${Math.min(i, 6) * 60}ms">
-          <button class="ghead" data-group="${esc(g.id)}" aria-expanded="${open}"><span class="gpat">${g.label}</span><span class="gnum">${fmt(g.x)} ${g.x === 1 ? unit[0] : unit[1]} · ${pct(g.x / total)}</span></button>
+          <button class="ghead" data-group="${esc(g.id)}" aria-expanded="${open}"><span class="gpat">${g.label}</span><span class="gnum">${g.right !== undefined ? g.right : `${fmt(g.x)} ${g.x === 1 ? unit[0] : unit[1]} · ${pct(g.x / total)}`}</span></button>
           <div class="dots" aria-hidden="true">${'<i class="dot"></i>'.repeat(Math.max(1, Math.min(300, Math.round(g.x / per))))}</div>
           ${open ? `<div class="gbody">${g.body || ''}</div>` : ''}</div>`;
       }).join('')}${legend ? `<p class="legend">${legend}</p>` : ''}`;

@@ -15,6 +15,15 @@
     minesweeper: { title: 'Minesweeper', pages: [
       { hash: 'minesweeper', el: 'ms', label: 'Solver' },
       { hash: 'minesweeper-bench', el: 'msbench', label: 'Strategy bench' } ] },
+    sudoku: { title: 'Sudoku', pages: [
+      { hash: 'sudoku', el: 'sd', label: 'Solver' },
+      { hash: 'sudoku-bench', el: 'sdbench', label: 'Strategy bench' } ] },
+    letterboxed: { title: 'Letter Boxed', pages: [
+      { hash: 'letterboxed', el: 'lb', label: 'Solver' },
+      { hash: 'letterboxed-bench', el: 'lbbench', label: 'Strategy bench' } ] },
+    bee: { title: 'Spelling Bee', pages: [
+      { hash: 'bee', el: 'bee', label: 'Solver' },
+      { hash: 'bee-best', el: 'beebest', label: 'Best letter sets' } ] },
   };
   const LEGACY = { lab: 'hangman', bench: 'hangman-bench', math: 'hangman-math' };
   const shown = {};
@@ -28,7 +37,7 @@
     $('#subtabs').innerHTML = GAMES[game].pages.map((p) => `<a href="#${p.hash}" aria-current="${p.hash === page.hash ? 'page' : 'false'}">${p.label}</a>`).join('');
     document.title = `${GAMES[game].title} · Split Lab`;
     if (!shown[page.el]) { shown[page.el] = true; const f = { bench: window.Bench.onShow, }[page.el]; if (f) f(); }
-    const again = { wdbench: window.WordlePage.Bench.onShow, mmbench: window.MastermindPage.Bench.onShow, msbench: window.MinesweeperPage.Bench.onShow }[page.el];
+    const again = { wdbench: window.WordlePage.Bench.onShow, mmbench: window.MastermindPage.Bench.onShow, msbench: window.MinesweeperPage.Bench.onShow, sdbench: window.SudokuPage.Bench.onShow, lbbench: window.LetterBoxedPage.Bench.onShow }[page.el];
     if (again) again();
   }
   window.addEventListener('hashchange', route);
@@ -38,5 +47,8 @@
   window.WordlePage.init();
   window.MastermindPage.init();
   window.MinesweeperPage.init();
+  window.SudokuPage.init();
+  window.LetterBoxedPage.init();
+  window.BeePage.init();
   route();
 })();

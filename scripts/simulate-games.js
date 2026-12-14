@@ -46,3 +46,37 @@ const write = (name, v, g) => fs.writeFileSync(path.join(__dirname, '..', 'data'
   }
   write('ms-sim.js', { games: GAMES, xmin: 0, xmax: XMAX, counts, wins, source: 'precomputed, beginner board' }, 'MS_SIM');
 }
+// --- Sudoku: hard puzzles (about 24 clues), the same puzzles for every strategy
+{
+  const Sd = require('../js/sudoku.js');
+  const GAMES = +process.env.SGAMES || 200, XMAX = 6, r = Sd.rng(20261217);
+  const puzzles = Array.from({ length: GAMES }, () => Sd.generate(r, 24).puzzle);
+  const counts = {}, wins = {}, t0 = Date.now();
+  for (const s of Object.keys(Sd.STRATEGIES)) {
+    counts[s] = new Array(XMAX + 2).fill(0); wins[s] = 0;
+    puzzles.forEach((p, i) => { const g = Sd.playGame(p, s, Sd.rng(i + 1)); counts[s][Math.min(g.count, XMAX + 1)]++; if (g.solved) wins[s]++; });
+    console.log('sudoku', s, 'solved', wins[s] + '/' + GAMES, (Date.now() - t0) / 1000 + 's');
+  }
+  write('sd-sim.js', { games: GAMES, xmin: 0, xmax: XMAX, counts, wins, source: 'precomputed, about 24 clues' }, 'SD_SIM');
+}
+// --- Letter Boxed: random puzzles that have a two-word answer
+{
+  const L = require('../js/letterboxed.js');
+  const words = window.WORDS_COMMON.split(' ');
+  const GAMES = +process.env.LGAMES || 300, XMAX = 6, r = L.rng(20261218);
+  const puzzles = Array.from({ length: GAMES }, () => L.makePuzzle(L.randomPuzzle(words, r).sides, words));
+  const counts = {}, wins = {}, sums = {}, t0 = Date.now();
+  for (const s of Object.keys(L.STRATEGIES)) {
+    counts[s] = new Array(XMAX + 2).fill(0); wins[s] = 0; sums[s] = 0;
+    puzzles.forEach((p, i) => { const g = L.playGame(p, s, L.rng(i + 1)); counts[s][Math.min(g.count, XMAX + 1)]++; if (g.solved) { wins[s]++; sums[s] += g.count; } });
+    console.log('letterboxed', s, 'solved', wins[s] + '/' + GAMES, (Date.now() - t0) / 1000 + 's');
+  }
+  write('lb-sim.js', { games: GAMES, xmin: 1, xmax: XMAX, counts, wins, sums, source: 'precomputed' }, 'LB_SIM');
+}
+// --- Spelling Bee: the best seven-letter sets in the common word list
+{
+  const Bee = require('../js/bee.js');
+  const t0 = Date.now(), best = Bee.findBest(window.WORDS_COMMON.split(' '), 36, 30);
+  console.log('bee best', best[0], (Date.now() - t0) / 1000 + 's');
+  write('bee-best.js', best, 'BEE_BEST');
+}

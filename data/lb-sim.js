@@ -1,0 +1,1 @@
+window.LB_SIM={"games":300,"xmin":1,"xmax":6,"counts":{"random":[0,0,1,1,8,18,23,249],"longest":[0,0,9,29,29,21,21,191],"greedy":[0,1,129,126,30,5,0,9],"exact":[0,1,299,0,0,0,0,0]},"wins":{"random":89,"longest":140,"greedy":291,"exact":300},"sums":{"random":547,"longest":684,"greedy":782,"exact":599},"source":"precomputed"};
