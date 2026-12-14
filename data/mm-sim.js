@@ -1,0 +1,1 @@
+window.MM_SIM={"games":1296,"xmax":8,"counts":{"random":[0,2,21,104,390,584,175,19,1,0],"worst":[0,1,6,55,570,664,0,0,0,0],"expected":[0,1,10,54,645,583,3,0,0,0],"info":[0,1,4,71,612,596,12,0,0,0]},"sums":{"random":6027,"worst":5778,"expected":5696,"info":5722},"pegs":4,"colours":6,"source":"every possible code"};

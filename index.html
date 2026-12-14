@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Split Lab · Game solvers</title>
-<meta name="claude:search" content="A collection of game solvers that work by splitting what is still possible. Hangman: enter your blanks and wrong letters and get the next letter with hit chance and bits. Battleship: tap shots on a 10 by 10 board and see a live probability heatmap, the best next shot and how each shot splits the possible fleets. Includes strategy races, win-rate charts and worked math. Also called a hangman helper or battleship probability calculator.">
+<meta name="claude:search" content="A collection of game solvers that work by splitting what is still possible. Hangman: enter your blanks and wrong letters and get the next letter with hit chance and bits. Battleship: tap shots on a 10 by 10 board and see a live probability heatmap, the best next shot and how each shot splits the possible fleets. Includes strategy races, win-rate charts and worked math. Wordle: type your guesses, tap the colours and get the word that splits the remaining answers best. Mastermind: enter pegs and feedback and get the guess with the most information. Guess Who: ask the yes/no question that cuts the faces closest to half. Also called a hangman helper, wordle solver, mastermind solver or battleship probability calculator.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +14,9 @@
   <nav class="games" aria-label="Games">
     <a href="#hangman" data-game="hangman">Hangman</a>
     <a href="#battleship" data-game="battleship">Battleship</a>
-    <span class="soon" aria-disabled="true">More games soon</span>
+    <a href="#wordle" data-game="wordle">Wordle</a>
+    <a href="#mastermind" data-game="mastermind">Mastermind</a>
+    <a href="#guesswho" data-game="guesswho">Guess Who</a>
   </nav>
 </header>
 <nav class="tabs" id="subtabs" aria-label="Pages"></nav>
@@ -340,6 +342,14 @@
     <p>The best simple rule is to shoot where a ship is most likely to be. The hunt and target method does it with a checkerboard and by circling hits; counting placements does it with exact arithmetic; sampling does it by counting worlds.</p>
   </section>
 </div>
+
+<!-- Wordle, Mastermind and Guess Who pages are built by their scripts -->
+<div id="page-wd" class="page" hidden></div>
+<div id="page-wdbench" class="page" hidden></div>
+<div id="page-mm" class="page" hidden></div>
+<div id="page-mmbench" class="page" hidden></div>
+<div id="page-gw" class="page" hidden></div>
+<div id="page-gwbench" class="page" hidden></div>
 </main>
 
 <footer>
@@ -349,13 +359,22 @@
 <script src="data/words-common.js"></script>
 <script src="data/sim.js"></script>
 <script src="data/bs-sim.js"></script>
+<script src="data/wd-sim.js"></script>
+<script src="data/mm-sim.js"></script>
 <script src="js/solver.js"></script>
 <script src="js/battleship.js"></script>
+<script src="js/wordle.js"></script>
+<script src="js/mastermind.js"></script>
+<script src="js/guesswho.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/lab.js"></script>
 <script src="js/bench.js"></script>
 <script src="js/math.js"></script>
 <script src="js/battleship-ui.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/wordle-ui.js"></script>
+<script src="js/mastermind-ui.js"></script>
+<script src="js/guesswho-ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

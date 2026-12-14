@@ -9,6 +9,8 @@ Game solvers that work by splitting what is still possible. Each guess sorts the
 - Strategy bench: win rate by strategy, your own letter order, strategy race.
 - The math: hit chance, splits and bits with live examples.
 
+**Wordle** (`#wordle`): type guesses, tap tiles to set the colours, get the word that splits the remaining answers best (strategies: random, common letters, best possible word, most information). **Mastermind** (`#mastermind`): 3–5 pegs, 3–8 colours, with worst-case, expected-size and information strategies. **Guess Who** (`#guesswho`): 8–24 made-up faces; ask the yes/no question that splits them closest to half. Each has a Solver page and a Strategy bench (win-rate chart and race), built from `js/kit.js`. `node scripts/simulate-games.js` rebuilds `data/wd-sim.js` and `data/mm-sim.js`.
+
 **Battleship** (`#battleship`)
 - Solver: tap shots on a 10x10 board (miss / hit / sunk ship). Live probability heatmap, suggested shot, split view of what a shot would tell you, funnel of bits learned.
 - Strategy bench: shots-to-win chart for 5 strategies and a side-by-side race on one hidden fleet.

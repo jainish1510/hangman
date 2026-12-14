@@ -10,6 +10,15 @@
       { hash: 'battleship', el: 'bs', label: 'Solver' },
       { hash: 'battleship-bench', el: 'bsbench', label: 'Strategy bench' },
       { hash: 'battleship-how', el: 'bshow', label: 'How it works' } ] },
+    wordle: { title: 'Wordle', pages: [
+      { hash: 'wordle', el: 'wd', label: 'Solver' },
+      { hash: 'wordle-bench', el: 'wdbench', label: 'Strategy bench' } ] },
+    mastermind: { title: 'Mastermind', pages: [
+      { hash: 'mastermind', el: 'mm', label: 'Solver' },
+      { hash: 'mastermind-bench', el: 'mmbench', label: 'Strategy bench' } ] },
+    guesswho: { title: 'Guess Who', pages: [
+      { hash: 'guesswho', el: 'gw', label: 'Solver' },
+      { hash: 'guesswho-bench', el: 'gwbench', label: 'Strategy bench' } ] },
   };
   const LEGACY = { lab: 'hangman', bench: 'hangman-bench', math: 'hangman-math' };
   const shown = {};
@@ -24,6 +33,8 @@
     document.title = `${GAMES[game].title} · Split Lab`;
     $('#bsSetup').hidden = game !== 'battleship';
     if (!shown[page.el]) { shown[page.el] = true; const f = { bench: window.Bench.onShow, bsbench: window.BsBench.onShow, bshow: window.BsHow.onShow, bs: window.BsLab.onShow }[page.el]; if (f) f(); }
+    const again = { wdbench: window.WordlePage.Bench.onShow, mmbench: window.MastermindPage.Bench.onShow, gwbench: window.GuessWhoPage.Bench.onShow }[page.el];
+    if (again) again();
   }
   window.addEventListener('hashchange', route);
   window.Lab.init();
@@ -33,5 +44,8 @@
   window.BsLab.init();
   window.BsBench.init();
   window.BsHow.init();
+  window.WordlePage.init();
+  window.MastermindPage.init();
+  window.GuessWhoPage.init();
   route();
 })();
