@@ -3,21 +3,28 @@
   const B = window.Battleship;
   const { $, $$, fmt, pct, plural, countTo, marker } = window.UI;
   const SIM = window.BS_SIM;                       // precomputed for the classic 10x10 game only
-  const CLASSIC = { size: 10, sizes: [5, 4, 3, 3, 2] };
+  const spec = (f) => ({ len: f.len, wide: f.wide });
+  const fleetOf = (list) => B.makeFleet(list).map(spec);          // normalised, biggest first
+  const CLASSIC = { size: 10, sizes: fleetOf([5, 4, 3, 3, 2]) };
 
   // ---------------------------------------------------------------------
-  // Shared setup: board size + fleet
+  // Shared setup: board size + fleet (each ship is 1 or 2 squares wide)
   // ---------------------------------------------------------------------
   const cfg = { size: 10, sizes: CLASSIC.sizes.slice(), preset: 'classic' };
   const listeners = [];
-  const cellsOf = (sizes) => sizes.reduce((a, b) => a + b, 0);
-  const isClassic = () => cfg.size === CLASSIC.size && cfg.sizes.length === CLASSIC.sizes.length && cfg.sizes.every((s, i) => s === CLASSIC.sizes[i]);
-  const MAX_SHIPS = 8, MAX_SHIP = 8, MAX_FILL = 0.4;
+  const shipText = (x) => (x.wide === 2 ? `${x.len}×2` : String(x.len));
+  const area = (sp) => sp.len * sp.wide;
+  const cellsOf = (sizes) => sizes.reduce((a, b) => a + area(b), 0);
+  const keyOf = (sizes) => sizes.map((x) => x.len + 'x' + x.wide).join(',');
+  const isClassic = () => cfg.size === CLASSIC.size && keyOf(cfg.sizes) === keyOf(CLASSIC.sizes);
+  const MAX_SHIPS = 8, MAX_BOARD = 14, MAX_FILL = 0.4;
+  const maxLen = () => Math.min(cfg.size, 10);
   const maxCells = () => Math.floor(cfg.size * cfg.size * MAX_FILL);
+  const presetOf = () => Object.entries(B.PRESETS).find(([, v]) => keyOf(fleetOf(v.sizes)) === keyOf(cfg.sizes))?.[0] || 'custom';
   let bitsCache = {};
   function totalBits() {
     if (isClassic() && SIM) return SIM.totalBits;
-    const key = cfg.size + ':' + cfg.sizes.join(',');
+    const key = cfg.size + ':' + keyOf(cfg.sizes);
     if (!(key in bitsCache)) bitsCache[key] = B.estimateTotalBits(B.rng(5), 2500);
     return bitsCache[key];
   }
@@ -26,29 +33,34 @@
     const ini = B.FLEET.map((f) => f.name[0]);
     return new Set(ini).size === ini.length ? ini[k] : String(k + 1);
   }
+  const blocks = (f) => `<span class="blocks w${f.wide}" style="--len:${f.len}" aria-hidden="true">${'<i></i>'.repeat(f.len * f.wide)}</span>`;
   function fit() { // trim the fleet until it fits the board
-    cfg.sizes = cfg.sizes.map((s) => Math.min(s, cfg.size, MAX_SHIP)).sort((a, b) => b - a);
+    cfg.sizes = fleetOf(cfg.sizes.map((x) => ({ len: Math.min(x.len, maxLen()), wide: x.wide })));
     while (cfg.sizes.length > 1 && cellsOf(cfg.sizes) > maxCells()) cfg.sizes.pop();
-    while (cellsOf(cfg.sizes) > maxCells() && cfg.sizes[0] > 1) cfg.sizes[0]--;
-    cfg.sizes.sort((a, b) => b - a);
+    for (let g = 0; g < 100 && cellsOf(cfg.sizes) > maxCells(); g++) {   // still too big: shrink the biggest ship
+      const x = cfg.sizes[0];
+      if (x.wide === 2 && x.len <= 2) x.wide = 1; else if (x.len > 1) x.len--; else break;
+      cfg.sizes = fleetOf(cfg.sizes);
+    }
   }
   function renderSetup() {
-    $('#bsSize').innerHTML = Array.from({ length: 8 }, (_, i) => i + 5).map((n) => `<option value="${n}" ${n === cfg.size ? 'selected' : ''}>${n} × ${n}</option>`).join('');
+    $('#bsSize').innerHTML = Array.from({ length: MAX_BOARD - 4 }, (_, i) => i + 5).map((n) => `<option value="${n}" ${n === cfg.size ? 'selected' : ''}>${n} × ${n}</option>`).join('');
     $('#bsPreset').innerHTML = Object.entries(B.PRESETS).map(([k, v]) => `<option value="${k}" ${k === cfg.preset ? 'selected' : ''}>${v.name}</option>`).join('') + `<option value="custom" ${cfg.preset === 'custom' ? 'selected' : ''}>Custom</option>`;
     const fleet = B.makeFleet(cfg.sizes), room = maxCells() - cellsOf(cfg.sizes);
     $('#bsShips').innerHTML = fleet.map((f, i) => `<span class="shipchip" title="${f.name}">
-        <span class="sname">${f.name}</span><span class="blocks" aria-hidden="true">${'<i></i>'.repeat(f.size)}</span>
-        <span class="sctl"><button data-sd="${i}" aria-label="Make the ${f.name} smaller" ${f.size <= 1 ? 'disabled' : ''}>−</button><b>${f.size}</b>
-        <button data-su="${i}" aria-label="Make the ${f.name} bigger" ${f.size >= Math.min(cfg.size, MAX_SHIP) || room < 1 ? 'disabled' : ''}>+</button>
+        <span class="sname">${f.name}</span>${blocks(f)}
+        <span class="sctl"><button data-sd="${i}" aria-label="Make the ${f.name} shorter" ${f.len <= 1 ? 'disabled' : ''}>−</button><b title="Length">${f.len}</b>
+        <button data-su="${i}" aria-label="Make the ${f.name} longer" ${f.len >= maxLen() || room < f.wide ? 'disabled' : ''}>+</button>
+        <button data-sw="${i}" class="wbtn" aria-label="${f.name} is ${f.wide} wide. Switch to ${3 - f.wide} wide" ${f.len < 2 || (f.wide === 1 && room < f.len) ? 'disabled' : ''}>${f.wide} wide</button>
         <button data-sx="${i}" aria-label="Remove the ${f.name}" ${fleet.length <= 1 ? 'disabled' : ''}>✕</button></span></span>`).join('')
       + `<button id="bsAdd" ${fleet.length >= MAX_SHIPS || room < 1 ? 'disabled' : ''}>+ Add ship</button>`;
     const cells = cellsOf(cfg.sizes), N = cfg.size * cfg.size;
     $('#bsSetupInfo').innerHTML = `${cfg.size}×${cfg.size} board · ${plural(cfg.sizes.length, 'ship')} covering ${cells} of ${N} squares (${pct(cells / N)}) · about 2^${totalBits().toFixed(1)} possible layouts.
-      <span class="muted">Changing the setup starts a new game. Limits: up to ${MAX_SHIPS} ships, each up to ${MAX_SHIP} long, covering at most ${pct(MAX_FILL)} of the board.</span>`;
+      <span class="muted">Changing the setup starts a new game. Each ship is 1 or 2 squares wide. Limits: up to ${MAX_SHIPS} ships, each up to ${maxLen()} long, covering at most ${pct(MAX_FILL)} of the board.</span>`;
   }
   function applyConfig() {
     fit();
-    cfg.preset = Object.entries(B.PRESETS).find(([, v]) => v.sizes.join() === cfg.sizes.join())?.[0] || 'custom';
+    cfg.preset = presetOf();
     B.configure({ size: cfg.size, sizes: cfg.sizes });
     renderSetup();
     listeners.forEach((f) => f());
@@ -57,19 +69,20 @@
     $('#bsSize').onchange = (e) => { cfg.size = +e.target.value; applyConfig(); };
     $('#bsPreset').onchange = (e) => {
       cfg.preset = e.target.value;
-      if (cfg.preset !== 'custom') cfg.sizes = B.PRESETS[cfg.preset].sizes.slice();
+      if (cfg.preset !== 'custom') cfg.sizes = fleetOf(B.PRESETS[cfg.preset].sizes);
       applyConfig();
     };
     $('#bsSetup').addEventListener('click', (ev) => {
       const t = ev.target.closest('button'); if (!t) return;
       const d = t.dataset;
-      if (d.sd !== undefined) cfg.sizes[+d.sd]--;
-      else if (d.su !== undefined) cfg.sizes[+d.su]++;
-      else if (d.sx !== undefined) cfg.sizes.splice(+d.sx, 1);
-      else if (t.id === 'bsAdd') cfg.sizes.push(Math.max(1, Math.min(2, maxCells() - cellsOf(cfg.sizes))));
+      const list = cfg.sizes.map((x) => ({ ...x }));
+      if (d.sd !== undefined) list[+d.sd].len--;
+      else if (d.su !== undefined) list[+d.su].len++;
+      else if (d.sw !== undefined) list[+d.sw].wide = 3 - list[+d.sw].wide;
+      else if (d.sx !== undefined) list.splice(+d.sx, 1);
+      else if (t.id === 'bsAdd') list.push({ len: Math.max(1, Math.min(2, maxCells() - cellsOf(list))), wide: 1 });
       else return;
-      cfg.sizes = B.makeFleet(cfg.sizes).map((f) => f.size);   // sorted, largest first
-      cfg.preset = Object.entries(B.PRESETS).find(([, v]) => v.sizes.join() === cfg.sizes.join())?.[0] || 'custom';
+      cfg.sizes = fleetOf(list);
       applyConfig();
     });
     renderSetup();
@@ -193,7 +206,7 @@
     function renderFleet() {
       $('#bsFleet').innerHTML = B.FLEET.map((s) => {
         const sunk = s.id in state.sunk;
-        return `<div class="ship ${sunk ? 'sunk' : 'afloat'}" title="${s.name}, ${s.size} squares"><b>${s.name}</b><span class="blocks" aria-hidden="true">${'<i></i>'.repeat(s.size)}</span><em>${sunk ? 'Sunk' : 'Afloat'}</em></div>`;
+        return `<div class="ship ${sunk ? 'sunk' : 'afloat'}" title="${s.name}, ${s.size} squares"><b>${s.name}</b>${blocks(s)}<em>${sunk ? 'Sunk' : 'Afloat'}</em></div>`;
       }).join('');
       const hits = state.cells.reduce((a, v) => a + (v === 2), 0), misses = state.cells.reduce((a, v) => a + (v === 1), 0);
       $('#bsCount').textContent = `Shots ${shots()} · hits ${hits} · misses ${misses}`;
@@ -374,7 +387,7 @@
     let data = null;              // { games, counts, mean } for the current setup, or null
     const live = {};              // quick simulations by setup key
     let cum = {};
-    const key = () => cfg.size + ':' + cfg.sizes.join(',');
+    const key = () => cfg.size + ':' + keyOf(cfg.sizes);
 
     function setData(d) {
       data = d; cum = {};
@@ -390,7 +403,7 @@
       bs.budget = Math.max(MIN, Math.min(MAX, Math.round(MIN + (MAX - MIN) * 0.4))); sl.value = bs.budget;
       setData(isClassic() && SIM ? SIM : live[key()] || null);
       bs.first = true; bs.hover = null;
-      $('#bsBoardDesc').textContent = `${cfg.size}×${cfg.size} board with ${cfg.sizes.length} ships (${cfg.sizes.join(', ')})`;
+      $('#bsBoardDesc').textContent = `${cfg.size}×${cfg.size} board with ${cfg.sizes.length} ships (${cfg.sizes.map(shipText).join(', ')})`;
       $('#bsMinShots').textContent = MIN;
       $('#bsGames').textContent = data ? data.games : '';
       $('#bsSimBar').hidden = isClassic() && !!SIM;
@@ -598,7 +611,7 @@
       let s = boardHeader();
       for (let r = 0; r < B.SIZE; r++) { s += `<span class="bh">${r + 1}</span>`; for (let c = 0; c < B.SIZE; c++) s += `<span class="bc" data-c="${r * B.SIZE + c}"><span class="bv"></span></span>`; }
       box.innerHTML = s;
-      $('#bshShip').innerHTML = '<option value="all">Whole fleet</option>' + B.FLEET.map((f, i) => `<option value="${i}">${f.name} (${f.size})</option>`).join('');
+      $('#bshShip').innerHTML = '<option value="all">Whole fleet</option>' + B.FLEET.map((f, i) => `<option value="${i}">${f.name} (${shipText(f)})</option>`).join('');
       $('#bshTotal').textContent = '2^' + totalBits().toFixed(1);
       if (SIM) { $('#bshMeanInfo').textContent = Math.round(SIM.mean.info); $('#bshMeanBest').textContent = Math.round(SIM.mean.sample); }
     }

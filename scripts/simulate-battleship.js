@@ -7,7 +7,7 @@ const GAMES = +process.env.GAMES || 300;
 const SAMPLES = +process.env.SAMPLES || 150;
 const SEED = 20261214;
 const strategies = Object.keys(B.STRATEGIES);
-const out = { size: B.SIZE, sizes: B.FLEET.map((f) => f.size), games: GAMES, samples: SAMPLES, seed: SEED, strategies, counts: {}, mean: {}, totalBits: B.estimateTotalBits(B.rng(SEED), 100000) };
+const out = { size: B.SIZE, sizes: B.FLEET.map((f) => ({ len: f.len, wide: f.wide })), games: GAMES, samples: SAMPLES, seed: SEED, strategies, counts: {}, mean: {}, totalBits: B.estimateTotalBits(B.rng(SEED), 100000) };
 const t0 = Date.now();
 for (const s of strategies) {
   const hist = Array(B.N + 1).fill(0);

@@ -23,14 +23,22 @@
     quick: { name: 'Quick (3, 2, 2)', sizes: [3, 2, 2] },
     mini: { name: 'Mini (3, 2)', sizes: [3, 2] },
     big: { name: 'Big fleet (6, 5, 4, 3, 3, 2)', sizes: [6, 5, 4, 3, 3, 2] },
+    wide: { name: 'Wide ships (4×2, 3×2, 3, 2)', sizes: [{ len: 4, wide: 2 }, { len: 3, wide: 2 }, 3, 2] },
   };
-  // Ships from a list of sizes (largest first). Names come from a table; repeats use the next name.
-  function makeFleet(sizes) {
+  // A ship is a rectangle: length `len` and width `wide` (1 or 2). A plain number means a 1-wide ship.
+  const WIDE_NAMES = { 2: ['Pontoon', 'Raft'], 3: ['Ferry', 'Tug'], 4: ['Tanker', 'Trawler'], 5: ['Freighter', 'Whaler'], 6: ['Supertanker', 'Carrier group'], 7: ['Dock', 'Platform'], 8: ['Island', 'Atoll'], 9: ['Harbour', 'Bay'], 10: ['Archipelago', 'Reef'] };
+  const norm = (s) => {
+    const len = Math.max(1, Math.round(typeof s === 'number' ? s : s.len)), wide = typeof s === 'number' ? 1 : (s.wide >= 2 ? 2 : 1);
+    return { len, wide: len < 2 ? 1 : wide };
+  };
+  const shipKey = (s) => s.len + 'x' + s.wide;
+  // Ships from a list (numbers or {len, wide}), biggest first. Names come from a table; repeats use the next name.
+  function makeFleet(specs) {
     const seen = {};
-    return sizes.slice().sort((a, b) => b - a).map((size, i) => {
-      const n = (seen[size] = (seen[size] || 0) + 1) - 1;
-      const pool = SHIP_NAMES[size] || ['Ship ' + size];
-      return { id: 's' + i, name: pool[n] || `${pool[0]} ${n + 1}`, size };
+    return specs.map(norm).sort((a, b) => b.len * b.wide - a.len * a.wide || b.len - a.len).map((sp, i) => {
+      const k = shipKey(sp), n = (seen[k] = (seen[k] || 0) + 1) - 1;
+      const pool = (sp.wide === 2 ? WIDE_NAMES[sp.len] : SHIP_NAMES[sp.len]) || [sp.wide === 2 ? `Wide ship ${sp.len}` : 'Ship ' + sp.len];
+      return { id: 's' + i, name: pool[n] || `${pool[0]} ${n + 1}`, len: sp.len, wide: sp.wide, size: sp.len * sp.wide };
     });
   }
   function configure({ size = 10, sizes = PRESETS.classic.sizes } = {}) {
@@ -40,10 +48,15 @@
     // Every way each ship can sit on the board: PLACE[shipIndex] = array of arrays of cell indices.
     PLACE = FLEET.map((f) => {
       const out = [];
-      for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
-        if (c + f.size <= SIZE) out.push(Array.from({ length: f.size }, (_, k) => r * SIZE + c + k));
-        if (f.size > 1 && r + f.size <= SIZE) out.push(Array.from({ length: f.size }, (_, k) => (r + k) * SIZE + c));
-      }
+      const rect = (h, w) => {
+        for (let r = 0; r + h <= SIZE; r++) for (let c = 0; c + w <= SIZE; c++) {
+          const cells = [];
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cells.push((r + y) * SIZE + c + x);
+          out.push(cells);
+        }
+      };
+      rect(f.wide, f.len);                       // lying along a row
+      if (f.len !== f.wide) rect(f.len, f.wide); // standing along a column
       return out;
     });
     // COVER[shipIndex][cell] = the placements of that ship that include the cell.
@@ -311,9 +324,9 @@
     return sum > 0 ? Math.log2(sum / trials) : 0;
   }
 
-  Object.assign(api, { PRESETS, STRATEGIES, makeFleet, configure, cellName, rowOf, colOf, rng, newState, cloneState, afloat, allSunk,
+  Object.assign(api, { PRESETS, STRATEGIES, makeFleet, shipKey, norm, configure, cellName, rowOf, colOf, rng, newState, cloneState, afloat, allSunk,
     sunkCandidates, claimedCells, claimedShips, sample, analyze, density, pickShot, pickFromAnalysis, randomLayout, applyShot, playGame,
-    estimateTotalBits, unknownCells, getConfig: () => ({ size: SIZE, sizes: FLEET.map((f) => f.size) }) });
+    estimateTotalBits, unknownCells, getConfig: () => ({ size: SIZE, sizes: FLEET.map((f) => ({ len: f.len, wide: f.wide })) }) });
   configure();
   return api;
 });

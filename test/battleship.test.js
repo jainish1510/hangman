@@ -9,6 +9,8 @@ const CONFIGS = [
   { size: 8, sizes: [4, 3, 1] },
   { size: 12, sizes: [6, 5, 4, 3, 3, 2] },
   { size: 5, sizes: [2, 1] },
+  { size: 9, sizes: [{ len: 4, wide: 2 }, { len: 3, wide: 2 }, 3, 2] },
+  { size: 14, sizes: [{ len: 5, wide: 2 }, { len: 2, wide: 2 }, 4, 3, 3, 2, 1] },
 ];
 const each = (name, fn) => {
   for (const cfg of CONFIGS) {
@@ -18,12 +20,12 @@ const each = (name, fn) => {
     });
   }
 };
-const cellsTotal = (cfg) => cfg.sizes.reduce((a, b) => a + b, 0);
+const cellsTotal = (cfg) => B.makeFleet(cfg.sizes).reduce((a, f) => a + f.size, 0);
 
 each('placement counts match the geometry', (cfg) => {
   B.FLEET.forEach((s, k) => {
-    // both directions, except a 1-square ship which has only one orientation
-    const expect = (s.size === 1 ? 1 : 2) * (cfg.size - s.size + 1) * cfg.size;
+    // both directions, except a square or 1-square ship which has only one orientation
+    const expect = (s.len === s.wide ? 1 : 2) * (cfg.size - s.wide + 1) * (cfg.size - s.len + 1);
     assert.strictEqual(B.PLACE[k].length, expect, s.name);
   });
   assert.strictEqual(B.N, cfg.size * cfg.size);
@@ -39,8 +41,8 @@ each('random layouts are legal: right sizes, no overlap, in bounds', (cfg) => {
     L.ships.forEach((p, k) => {
       assert.strictEqual(p.length, B.FLEET[k].size);
       for (const c of p) { assert.ok(!seen.has(c)); seen.add(c); assert.strictEqual(L.grid[c], k); assert.ok(c >= 0 && c < B.N); }
-      const rows = new Set(p.map(B.rowOf)), cols = new Set(p.map(B.colOf));
-      assert.ok(rows.size === 1 || cols.size === 1, 'ships are straight');
+      const rows = new Set(p.map(B.rowOf)), cols = new Set(p.map(B.colOf)), f = B.FLEET[k];
+      assert.ok(rows.size * cols.size === f.size && Math.min(rows.size, cols.size) === f.wide, 'ships are solid rectangles of the right width');
     });
     assert.strictEqual(seen.size, cellsTotal(cfg));
   }
@@ -126,7 +128,7 @@ test('smart strategies beat random on average (classic setup)', () => {
 });
 
 test('layout-count estimate matches a brute-force count on tiny setups', () => {
-  for (const cfg of [{ size: 4, sizes: [2, 1] }, { size: 4, sizes: [3, 2] }, { size: 5, sizes: [3, 2, 2] }]) {
+  for (const cfg of [{ size: 4, sizes: [2, 1] }, { size: 4, sizes: [3, 2] }, { size: 5, sizes: [3, 2, 2] }, { size: 4, sizes: [{ len: 2, wide: 2 }, 2] }, { size: 5, sizes: [{ len: 3, wide: 2 }, 2] }]) {
     B.configure(cfg);
     // brute force: count every non-overlapping choice of one placement per ship
     let count = 0;
@@ -146,4 +148,11 @@ test('fleet names are unique and sizes come out largest first', () => {
   assert.deepStrictEqual(f.map((x) => x.size), [5, 3, 3, 3, 2, 1]);
   assert.strictEqual(new Set(f.map((x) => x.name)).size, f.length);
   assert.strictEqual(new Set(f.map((x) => x.id)).size, f.length);
+});
+
+test('ships are at most 2 wide; 1-long ships cannot be 2 wide; wide ships get wide names', () => {
+  const f = B.makeFleet([{ len: 4, wide: 5 }, { len: 1, wide: 2 }, { len: 3, wide: 2 }]);
+  assert.ok(f.every((x) => x.wide <= 2));
+  assert.deepStrictEqual(f.map((x) => [x.len, x.wide]), [[4, 2], [3, 2], [1, 1]]);
+  assert.strictEqual(new Set(f.map((x) => x.name)).size, f.length);
 });
