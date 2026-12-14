@@ -1,0 +1,13 @@
+{
+  "name": "blank-theory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hangman solver lab: tells you which letter to guess next and why.",
+  "scripts": {
+    "build:words": "node scripts/build-words.js",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wordlist-english": "^1.2.1"
+  }
+}

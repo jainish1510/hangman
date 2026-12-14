@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blank Theory · Hangman solver lab</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Blank Theory</h1>
+  <p class="sub">Enter what you see in your hangman game. The lab says which letter to guess next, and why.</p>
+</header>
+
+<main>
+  <section class="card controls" aria-label="Game setup">
+    <label>Word length
+      <span class="stepper">
+        <button id="lenDown" aria-label="Shorter word">−</button>
+        <output id="lenOut">6</output>
+        <button id="lenUp" aria-label="Longer word">+</button>
+      </span>
+    </label>
+    <label>Misses allowed
+      <span class="stepper">
+        <button id="missDown" aria-label="Fewer misses allowed">−</button>
+        <output id="missOut">6</output>
+        <button id="missUp" aria-label="More misses allowed">+</button>
+      </span>
+    </label>
+    <label>Strategy
+      <select id="strategy"></select>
+    </label>
+    <label class="check"><input type="checkbox" id="fullList"> Full word list <span id="listInfo" class="muted"></span></label>
+    <span class="grow"></span>
+    <button id="undo">Undo</button>
+    <button id="reset">Reset</button>
+  </section>
+
+  <div class="cols">
+    <div class="col">
+      <section class="card" aria-label="Word tiles">
+        <h2>Your word</h2>
+        <div id="tiles" class="tiles"></div>
+        <p class="hint" id="tileHint"></p>
+        <div class="misses">
+          <span>Wrong letters</span>
+          <span id="wrongChips" class="chips"></span>
+          <span id="missCount" class="muted"></span>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Letter keyboard heatmap">
+        <div class="row-between">
+          <h2>Letter heatmap</h2>
+          <div class="seg" role="group" aria-label="Shade by">
+            <button data-metric="hit" aria-pressed="true">Hit chance</button>
+            <button data-metric="bits" aria-pressed="false">Bits</button>
+          </div>
+        </div>
+        <div id="keys" class="keys"></div>
+        <p class="hint" id="keyHint"></p>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card best" id="best" aria-live="polite"></section>
+      <section class="card" aria-label="Split view" id="splitCard"></section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <p>Word list: SCOWL via <code>wordlist-english</code> (see <a href="NOTICE-wordlist.txt">copyright notice</a>). Everything runs in your browser.</p>
+</footer>
+
+<script src="data/words-common.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
