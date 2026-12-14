@@ -4,15 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blank Theory · Hangman solver lab</title>
+<meta name="claude:search" content="A hangman solver website. Enter the blanks and wrong letters from your game and it recommends the next letter with its hit chance and information in bits. Interactive charts show how each letter splits the remaining words, a shrinking funnel, position maps, a side by side strategy race and win-rate charts. Also called a hangman helper or word guessing strategy lab.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1>Blank Theory</h1>
-  <p class="sub">Enter what you see in your hangman game. The lab says which letter to guess next, and why.</p>
+  <div class="brand"><h1>Blank Theory</h1>
+    <p class="sub">Enter what you see in your hangman game. The lab says which letter to guess next, and why.</p></div>
+  <nav class="tabs" aria-label="Pages">
+    <a href="#lab" data-tab="lab">Solver lab</a>
+    <a href="#bench" data-tab="bench">Strategy bench</a>
+    <a href="#math" data-tab="math">The math</a>
+  </nav>
 </header>
 
 <main>
+<!-- ===================== SOLVER LAB ===================== -->
+<div id="page-lab" class="page">
   <section class="card controls" aria-label="Game setup">
     <label>Word length
       <span class="stepper">
@@ -48,6 +56,7 @@
           <span id="wrongChips" class="chips"></span>
           <span id="missCount" class="muted"></span>
         </div>
+        <div id="missBar" class="missbar" aria-hidden="true"></div>
       </section>
 
       <section class="card" aria-label="Letter keyboard heatmap">
@@ -61,13 +70,141 @@
         <div id="keys" class="keys"></div>
         <p class="hint" id="keyHint"></p>
       </section>
+
+      <section class="card" aria-label="Shrinking funnel">
+        <h2>Shrinking funnel</h2>
+        <p class="hint" style="margin-top:0">Words left after each step (bar length is on a log scale). Tap a step to go back to it.</p>
+        <div id="funnel" class="funnel"></div>
+      </section>
     </div>
 
     <div class="col">
-      <section class="card best" id="best" aria-live="polite"></section>
+      <section class="card best" id="best" aria-live="polite">
+        <div id="bestMain">
+          <h2 id="bestTitle">Next guess</h2>
+          <div class="big">
+            <div class="letter" id="bestLetter">E</div>
+            <div class="stats">
+              <div class="stat"><b id="sHit">–</b><span>chance it hits</span></div>
+              <div class="stat"><b id="sBits">–</b><span>bits of information</span></div>
+              <div class="stat"><b id="sLeft">–</b><span>words left, on average</span></div>
+            </div>
+          </div>
+          <p class="why" id="why"></p>
+        </div>
+        <div id="bestAlt" hidden></div>
+      </section>
+
+      <section class="card" aria-label="Position map">
+        <h2>Position map</h2>
+        <p class="hint" style="margin-top:0">Which letters are likely in each blank. Tap a blank to see its top letters.</p>
+        <div id="posmap" class="posmap"></div>
+        <p class="hint" id="posDetail"></p>
+      </section>
+
       <section class="card" aria-label="Split view" id="splitCard"></section>
     </div>
   </div>
+</div>
+
+<!-- ===================== STRATEGY BENCH ===================== -->
+<div id="page-bench" class="page" hidden>
+  <section class="card">
+    <h2>Win rate by strategy</h2>
+    <p class="hint" style="margin-top:0">Every strategy played the same secret words (500 per length, drawn from the common word list; the solver knows that list). A game is won if it finishes within the misses allowed.</p>
+    <div class="benchctl">
+      <label>Misses allowed: <b id="bMissOut">6</b>
+        <input type="range" id="bMiss" min="0" max="10" value="6" aria-label="Misses allowed">
+      </label>
+      <div class="seg" role="group" aria-label="Chart x-axis">
+        <button data-bmode="length" aria-pressed="true">By word length</button>
+        <button data-bmode="misses" aria-pressed="false">By misses allowed</button>
+      </div>
+      <label id="bLenWrap" hidden>Word length: <b id="bLenOut">6</b>
+        <input type="range" id="bLen" min="3" max="12" value="6" aria-label="Word length">
+      </label>
+    </div>
+    <div id="legend" class="legend-row" role="group" aria-label="Show or hide strategies"></div>
+    <div class="chartwrap" id="chartwrap">
+      <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Win rate chart"></svg>
+      <div id="tip" class="tip" hidden></div>
+    </div>
+    <details class="tableview"><summary>Table view</summary><div id="chartTable"></div></details>
+    <div class="own">
+      <h3>Test your own letter order</h3>
+      <p class="hint" style="margin-top:0">Type letters in the order you would guess them. Missing letters follow the standard order.</p>
+      <div class="ownrow">
+        <input id="ownOrder" type="text" spellcheck="false" autocomplete="off" aria-label="Your letter order" placeholder="e.g. etaoinshrdlu">
+        <button data-preset="standard">Standard</button>
+        <button data-preset="freq">By frequency in this list</button>
+        <button data-preset="alpha">A–Z</button>
+        <button data-preset="clear">Remove</button>
+      </div>
+      <p class="hint" id="ownInfo"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Strategy race</h2>
+    <p class="hint" style="margin-top:0">All strategies play the same secret word at once. Misses allowed: <b id="rMiss">6</b> (set above).</p>
+    <div class="racectl">
+      <input id="secret" type="text" maxlength="15" spellcheck="false" autocomplete="off" aria-label="Secret word" placeholder="secret word">
+      <button id="rGo">Use this word</button>
+      <button id="rRand">Random word</button>
+      <span class="grow"></span>
+      <button id="rRestart" aria-label="Restart">⏮</button>
+      <button id="rBack" aria-label="Step back">◀</button>
+      <button id="rPlay" class="primary" aria-label="Play">▶ Play</button>
+      <button id="rStep" aria-label="Step forward">▶|</button>
+      <select id="rSpeed" aria-label="Speed"><option value="1100">Slow</option><option value="650" selected>Medium</option><option value="300">Fast</option></select>
+    </div>
+    <p class="hint" id="rMsg"></p>
+    <div id="lanes" class="lanes"></div>
+    <p class="hint" id="rSummary" aria-live="polite"></p>
+  </section>
+</div>
+
+<!-- ===================== THE MATH ===================== -->
+<div id="page-math" class="page" hidden>
+  <section class="card prose">
+    <h2>1 · Hit chance</h2>
+    <p>The <b>hit chance</b> of a letter is the share of remaining words that contain it. Right guesses are free in hangman, so this is the chance a guess does <i>not</i> cost you a miss.</p>
+    <p class="formula">hit chance = (words containing the letter) ÷ (words left)</p>
+    <p class="hint">Try it on a tiny list of 4-letter words. Pick a letter:</p>
+    <div id="mPick" class="pick" role="group" aria-label="Pick a letter"></div>
+    <div id="mWords" class="mwords"></div>
+    <p id="mHit" class="callout"></p>
+  </section>
+
+  <section class="card prose">
+    <h2>2 · Splits</h2>
+    <p>A guess does more than hit or miss. It <b>splits</b> the words into groups by where the letter lands, including a "nowhere" group. Your game then tells you which group you are in.</p>
+    <div id="mSplit"></div>
+  </section>
+
+  <section class="card prose">
+    <h2>3 · Bits</h2>
+    <p>Bits measure how much a guess shrinks your uncertainty. If a group holds a share <i>p</i> of the words, it contributes <i>−p·log₂p</i>. Add the groups up:</p>
+    <p class="formula">bits = −Σ p · log₂ p</p>
+    <p>One bit is a perfect 50/50 split: it halves the words left. A letter that is in every word, or in none, gives 0 bits because you learn nothing.</p>
+    <div id="mBitsTable"></div>
+    <h3>Two groups: hit or miss</h3>
+    <label class="sliderlab">Share of words that contain the letter: <b id="mpOut">50%</b>
+      <input type="range" id="mp" min="0" max="100" value="50" aria-label="Share of words that contain the letter">
+    </label>
+    <svg id="mCurve" viewBox="0 0 520 240" role="img" aria-label="Bits against hit chance"></svg>
+    <p id="mCurveNote" class="callout"></p>
+  </section>
+
+  <section class="card prose">
+    <h2>4 · Why the most informative letter is not always the best</h2>
+    <p>In Wordle every guess counts, so splitting the words as evenly as possible is the goal. In hangman only <b>misses</b> count. A letter that splits well but misses often can lose you the game, while a safe letter that splits less well may keep you alive. That is why the four strategies disagree. Pick a word length and compare on the real word list:</p>
+    <label class="sliderlab">Word length: <b id="m4Out">5</b>
+      <input type="range" id="m4" min="3" max="12" value="5" aria-label="Word length for the comparison">
+    </label>
+    <div id="m4Body"></div>
+  </section>
+</div>
 </main>
 
 <footer>
@@ -75,7 +212,12 @@
 </footer>
 
 <script src="data/words-common.js"></script>
+<script src="data/sim.js"></script>
 <script src="js/solver.js"></script>
-<script src="js/app.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/bench.js"></script>
+<script src="js/math.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

@@ -58,3 +58,47 @@ test('applyGroup reveals letters or records a miss', () => {
   assert.deepStrictEqual(S.applyGroup(s, 't', 0b101).pattern, ['t', null, 't']);
   assert.deepStrictEqual(S.applyGroup(s, 'q', 0).wrong, ['q']);
 });
+
+test('playGame solves the secret and counts misses', () => {
+  const dict = ['cat', 'car', 'cot', 'bat', 'dog', 'tat', 'rat', 'tar'];
+  for (const strat of ['fixed', 'safe', 'info', 'balanced']) {
+    for (const secret of dict) {
+      const g = S.playGame(secret, dict, strat);
+      assert.ok(g.solved, strat + ' ' + secret);
+      assert.strictEqual(g.misses, g.steps.filter((s) => !s.hit).length);
+      assert.strictEqual(g.steps[g.steps.length - 1].pattern.join(''), secret);
+    }
+  }
+});
+
+test('playGame stops when misses exceed the limit', () => {
+  const g = S.playGame('jazz', ['jazz', 'fizz'], 'fixed', 2);
+  assert.strictEqual(g.solved, false);
+  assert.strictEqual(g.misses, 3);
+});
+
+test('orderMisses matches a brute-force count', () => {
+  const brute = (w, order) => { const got = new Set(); let m = 0; for (const l of order) { if (got.size === new Set(w).size) break; if (w.includes(l)) got.add(l); else m++; } return m; };
+  const order = S.FIXED_ORDER;
+  for (const w of ['cat', 'jazz', 'queue', 'rhythm', 'eeee']) assert.strictEqual(S.orderMisses(w, order), brute(w, order), w);
+  assert.strictEqual(S.orderMisses('zz', ['z']), 0);
+});
+
+test('fixed-order playGame agrees with orderMisses', () => {
+  const dict = ['cat', 'car', 'jaw', 'dog', 'zip', 'fox'];
+  for (const w of dict) assert.strictEqual(S.playGame(w, dict, 'fixed').misses, S.orderMisses(w, S.FIXED_ORDER));
+});
+
+test('single-pass analyze equals a naive count', () => {
+  const cands = ['seat', 'east', 'tent', 'tree', 'ever', 'lime', 'dust', 'moat'];
+  const state = { length: 4, pattern: [null, null, null, null], wrong: [] };
+  const an = S.analyze(cands, state);
+  for (const l of 'etsa') {
+    const g = S.split(cands, l);
+    const n = cands.length;
+    const bits = -g.reduce((a, x) => a + (x.count / n) * Math.log2(x.count / n), 0);
+    assert.ok(Math.abs(an[l].bits - bits) < 1e-12, l);
+    assert.strictEqual(an[l].groups, g.length);
+    assert.strictEqual(an[l].count, n - (g.find((x) => x.mask === 0)?.count || 0));
+  }
+});

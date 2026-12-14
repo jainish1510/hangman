@@ -46,30 +46,49 @@
   }
 
   // Step 4: for each unused letter, group the words by where it appears.
+  // One pass over the words: each word's per-letter masks are computed together.
   // Returns one entry per letter with hit chance, bits and expected leftover words.
   function analyze(cands, state) {
     const n = cands.length;
-    const out = {};
-    for (const letter of unusedLetters(state)) {
-      const counts = new Map();
-      for (const w of cands) {
-        const m = maskOf(w, letter);
-        counts.set(m, (counts.get(m) || 0) + 1);
+    const unused = unusedLetters(state);
+    const tables = {};
+    for (const l of unused) tables[l] = new Map();
+    const m = new Int32Array(128);
+    for (const w of cands) {
+      for (let i = 0; i < w.length; i++) m[w.charCodeAt(i)] |= 1 << i;
+      for (let i = 0; i < w.length; i++) {
+        const code = w.charCodeAt(i);
+        const mask = m[code];
+        if (mask) {
+          m[code] = 0;
+          const t = tables[w[i]];
+          if (t) t.set(mask, (t.get(mask) || 0) + 1);
+        }
       }
-      let bits = 0, expected = 0;
-      for (const c of counts.values()) {
+    }
+    const out = {};
+    for (const letter of unused) {
+      const t = tables[letter];
+      let hits = 0, bits = 0, expected = 0;
+      for (const c of t.values()) {
+        hits += c;
         const p = c / n;
         bits -= p * Math.log2(p);
         expected += p * c;
       }
-      const miss = counts.get(0) || 0;
+      const miss = n - hits;
+      if (miss > 0) {
+        const p = miss / n;
+        bits -= p * Math.log2(p);
+        expected += p * miss;
+      }
       out[letter] = {
         letter,
-        count: n - miss,           // words containing the letter
-        hit: n ? (n - miss) / n : 0,
+        count: hits,                // words containing the letter
+        hit: n ? hits / n : 0,
         bits: n ? bits : 0,
         expected: n ? expected : 0, // average words left after this guess
-        groups: counts.size,
+        groups: t.size + (miss > 0 ? 1 : 0),
       };
     }
     return out;
@@ -119,5 +138,44 @@
     return { ...state, pattern, wrong };
   }
 
-  return { ALPHABET, FIXED_ORDER, STRATEGIES, filterWords, unusedLetters, maskOf, analyze, split, rank, applyGroup };
+  function pickLetter(cands, state, strategy) {
+    if (strategy === 'fixed') return FIXED_ORDER.find((l) => unusedLetters(state).includes(l));
+    return rank(analyze(cands, state), strategy)[0].letter;
+  }
+
+  // Play a whole game on `secret` with a built-in strategy. `dict` is every word the
+  // solver considers possible. Stops when solved, or when misses exceed maxMiss.
+  function playGame(secret, dict, strategy, maxMiss = Infinity) {
+    const n = secret.length;
+    let cands = dict.filter((w) => w.length === n);
+    const state = { length: n, pattern: Array(n).fill(null), wrong: [] };
+    const steps = [];
+    let misses = 0;
+    while (state.pattern.some((c) => !c)) {
+      const letter = cands.length > 1 || strategy === 'fixed'
+        ? pickLetter(cands, state, strategy)
+        : unusedLetters(state).find((l) => secret.includes(l)); // one word left: spell it out
+      const mask = maskOf(secret, letter);
+      if (mask === 0) { misses++; state.wrong.push(letter); } else
+        for (let i = 0; i < n; i++) if (mask & (1 << i)) state.pattern[i] = letter;
+      const before = cands.length;
+      cands = cands.filter((w) => maskOf(w, letter) === mask);
+      steps.push({ letter, mask, hit: mask !== 0, before, remaining: cands.length, pattern: state.pattern.slice(), wrong: state.wrong.slice() });
+      if (misses > maxMiss) return { steps, misses, solved: false };
+    }
+    return { steps, misses, solved: true };
+  }
+
+  // Misses a fixed letter order takes on `word` (letters missing from `order` follow the standard order).
+  function orderMisses(word, order) {
+    const need = new Set(word);
+    const full = [...new Set([...order, ...FIXED_ORDER, ...ALPHABET])];
+    let left = need.size, misses = 0;
+    for (const l of full) {
+      if (need.has(l)) { if (--left === 0) return misses; } else misses++;
+    }
+    return misses;
+  }
+
+  return { pickLetter, playGame, orderMisses, ALPHABET, FIXED_ORDER, STRATEGIES, filterWords, unusedLetters, maskOf, analyze, split, rank, applyGroup };
 });
