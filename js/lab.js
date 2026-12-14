@@ -23,6 +23,7 @@ window.Lab = (function () {
     inspect: null,     // letter whose split is previewed
     open: null,        // open split group mask
     moreGroups: false, // show small groups too
+    notice: '',        // one-line message under the controls
     posSel: null,      // position inspected in the position map
   };
   // The funnel: one entry per step. log[0] is the start.
@@ -67,6 +68,12 @@ window.Lab = (function () {
   // ---- render ----
   function render() {
     compute();
+    if (!cands.length && !st.full) {
+      // Nothing in the common list fits: try the full list instead of just giving up.
+      if (extra) { if (extraFits().length) return setFull(true, 'No common word fits these clues, so the full word list is on now.'); }
+      else loadExtra((ok) => ok && render());
+    }
+    const nt = $('#notice'); nt.hidden = !st.notice; nt.textContent = st.notice;
     $('#lenOut').textContent = st.length;
     $('#missOut').textContent = st.maxMiss;
     $('#listInfo').textContent = '(' + fmt(pool(st.length).length) + ' words this long)';
@@ -132,6 +139,11 @@ window.Lab = (function () {
     return st.pattern.map((c, i) => c || (mask & (1 << i) ? letter : '_')).join(' ');
   }
 
+  function moreHint() {
+    const n = extraFits().length;
+    return n ? `<br><span class="muted">${plural(n, 'more word')} fit in the full list (rarer words). <button id="useFull" class="linkbtn">Include them</button></span>` : '';
+  }
+
   function renderBest() {
     const main = $('#bestMain'), alt = $('#bestAlt');
     const strat = S.STRATEGIES[st.strategy];
@@ -139,7 +151,7 @@ window.Lab = (function () {
       main.hidden = true; alt.hidden = false;
       alt.innerHTML = !cands.length
         ? '<h2>No words match</h2><p class="why">Nothing in the word list fits these clues. Check for a mistyped letter (tap a tile or a wrong-letter chip to fix it)' + (st.full ? '.' : ', or switch on the full word list.') + '</p>'
-        : `<h2>Only one word left</h2><p class="why ok-box">It must be <b>${U(cands[0])}</b>.</p>`;
+        : `<h2>Only one word left</h2><p class="why ok-box">It must be <b>${U(cands[0])}</b>.</p><p class="why">${moreHint()}</p>`;
       return;
     }
     main.hidden = false; alt.hidden = true;
@@ -155,7 +167,7 @@ window.Lab = (function () {
     countTo($('#sLeft'), e.expected, fmt);
     $('#why').innerHTML = `${U(e.letter)} appears in <b>${fmt(e.count)}</b> of the <b>${fmt(cands.length)}</b> words left, so a miss happens with probability <b>${pct(1 - e.hit)}</b>${miss ? ` (${plural(miss.count, 'word')})` : ''}.
       ${top ? `If it hits, the likeliest spot is <span class="gpat">${patternOf(e.letter, top.mask)}</span> (${pct(top.p)}).` : ''}
-      This strategy picks ${strat.blurb}.${st.wrong.length >= st.maxMiss ? '<br><span style="color:var(--miss)">You are already at your miss limit.</span>' : ''}`;
+      This strategy picks ${strat.blurb}.${moreHint()}${st.wrong.length >= st.maxMiss ? '<br><span style="color:var(--miss)">You are already at your miss limit.</span>' : ''}`;
   }
 
   // ---- funnel ----
@@ -279,6 +291,33 @@ window.Lab = (function () {
     </div>`;
   }
 
+  // ---- full word list ----
+  let loading = null;
+  function loadExtra(cb) {
+    if (extra) return cb && cb(true);
+    if (!loading) {
+      loading = [];
+      const s = document.createElement('script');
+      s.src = 'data/words-full.js';
+      s.onload = () => { extra = window.WORDS_EXTRA.split(' '); const l = loading; loading = null; l.forEach((f) => f(true)); };
+      s.onerror = () => { const l = loading; loading = null; l.forEach((f) => f(false)); };
+      document.head.appendChild(s);
+    }
+    if (cb) loading.push(cb);
+  }
+  function setFull(on, notice) {
+    const apply = () => {
+      st.full = on; buildIndex(); st.inspect = null; st.open = null; st.notice = notice || '';
+      $('#fullList').checked = on;
+      log.forEach((e) => { e.remaining = e.kind === 'start' ? pool(st.length).length : remainingFor(e.pattern, e.wrong); });
+      render();
+    };
+    if (on && !extra) loadExtra((ok) => { if (ok) apply(); else { $('#fullList').checked = false; st.notice = 'Could not load the full word list.'; render(); } });
+    else apply();
+  }
+  // How many extra words (beyond the common list) fit the current clues.
+  const extraFits = () => (extra && !st.full ? S.filterWords(extra, st) : []);
+
   // ---- events ----
   function onClick(ev) {
     const t = ev.target.closest('button'); if (!t || !t.closest('#page-lab')) return;
@@ -299,6 +338,8 @@ window.Lab = (function () {
       commit(S.applyGroup(st, l, m), m ? `${U(l)} at ${positionsText(m)}` : `${U(l)} · miss`, m ? 'hit' : 'miss');
     } else if (t.id === 'markWrong') {
       commit(S.applyGroup(st, st.inspect, 0), `${U(st.inspect)} · miss`, 'miss');
+    } else if (t.id === 'useFull') {
+      setFull(true, '');
     } else if (t.id === 'moreGroups' || t.id === 'lessGroups') {
       st.moreGroups = t.id === 'moreGroups'; render();
     } else if (t.dataset.metric) {
@@ -322,25 +363,12 @@ window.Lab = (function () {
     sel.innerHTML = Object.entries(S.STRATEGIES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
     sel.value = st.strategy;
     sel.onchange = () => { st.strategy = sel.value; st.inspect = null; render(); };
-    $('#fullList').onchange = (ev) => {
-      const on = ev.target.checked;
-      const apply = () => {
-        st.full = on; buildIndex(); st.inspect = null; st.open = null;
-        log.forEach((e) => { e.remaining = e.kind === 'start' ? pool(st.length).length : remainingFor(e.pattern, e.wrong); });
-        render();
-      };
-      if (on && !extra) {
-        const s = document.createElement('script');
-        s.src = 'data/words-full.js';
-        s.onload = () => { extra = window.WORDS_EXTRA.split(' '); apply(); };
-        s.onerror = () => { ev.target.checked = false; alert('Could not load the full word list.'); };
-        document.head.appendChild(s);
-      } else apply();
-    };
+    $('#fullList').onchange = (ev) => setFull(ev.target.checked);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
     buildIndex();
     newGame(st.length);
     render();
+    setTimeout(() => loadExtra(() => render()), 600); // so the full list is ready when it is needed
   }
 
   return { init, pool: (len) => common.filter((w) => w.length === len), common, st };

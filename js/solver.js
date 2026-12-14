@@ -124,9 +124,13 @@
       info: (e) => e.bits,
       balanced: (e) => e.bits * e.hit,
     }[strategy];
+    // A letter that is in every word at the same spots (certain hit, 0 bits) changes nothing about which
+    // words are left, and guessing it never costs a miss, so it goes last. This gets the letter that
+    // actually tells the words apart in front of you sooner, without changing the miss count.
+    const free = (e) => strategy !== 'fixed' && e.hit === 1 && e.bits === 0;
     return list
       .map((e) => ({ ...e, score: score(e) }))
-      .sort((a, b) => b.score - a.score || b.hit - a.hit || a.letter.localeCompare(b.letter));
+      .sort((a, b) => free(a) - free(b) || b.score - a.score || b.hit - a.hit || a.letter.localeCompare(b.letter));
   }
 
   // Apply a group as a clue: reveal the letter at those positions, or mark it wrong.
