@@ -1,0 +1,1 @@
+window.MS_SIM={"games":600,"xmin":0,"xmax":6,"counts":{"random":[0,0,0,0,0,0,0,600],"local":[332,70,24,17,8,7,0,142],"safest":[541,25,5,2,1,0,0,26],"smart":[541,30,4,3,1,0,0,21]},"wins":{"random":0,"local":461,"safest":574,"smart":579},"source":"precomputed, beginner board"};

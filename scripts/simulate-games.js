@@ -32,3 +32,17 @@ const write = (name, v, g) => fs.writeFileSync(path.join(__dirname, '..', 'data'
   }
   write('mm-sim.js', { games: 1296, xmax: XMAX, counts, sums, pegs: 4, colours: 6, source: 'every possible code' }, 'MM_SIM');
 }
+// --- Minesweeper: beginner board (9x9, 10 mines), the same secrets for every strategy
+{
+  const S = require('../js/minesweeper.js');
+  S.configure(9, 9, 10);
+  const GAMES = +process.env.MGAMES || 600, XMAX = 6, r = S.rng(20261216);
+  const secrets = Array.from({ length: GAMES }, () => S.newSecret(r));
+  const counts = {}, wins = {}, t0 = Date.now();
+  for (const s of Object.keys(S.STRATEGIES)) {
+    counts[s] = new Array(XMAX + 2).fill(0); wins[s] = 0;
+    secrets.forEach((sec, i) => { const g = S.playGame(sec, s, S.rng(i + 1)); counts[s][Math.min(g.count, XMAX + 1)]++; if (g.solved) wins[s]++; });
+    console.log('minesweeper', s, 'win rate', (wins[s] / GAMES).toFixed(3), (Date.now() - t0) / 1000 + 's');
+  }
+  write('ms-sim.js', { games: GAMES, xmin: 0, xmax: XMAX, counts, wins, source: 'precomputed, beginner board' }, 'MS_SIM');
+}

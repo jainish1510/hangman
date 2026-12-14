@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Split Lab · Game solvers</title>
-<meta name="claude:search" content="A collection of game solvers that work by splitting what is still possible. Hangman: enter your blanks and wrong letters and get the next letter with hit chance and bits. Battleship: tap shots on a 10 by 10 board and see a live probability heatmap, the best next shot and how each shot splits the possible fleets. Includes strategy races, win-rate charts and worked math. Wordle: type your guesses, tap the colours and get the word that splits the remaining answers best. Mastermind: enter pegs and feedback and get the guess with the most information. Guess Who: ask the yes/no question that cuts the faces closest to half. Also called a hangman helper, wordle solver, mastermind solver or battleship probability calculator.">
+<meta name="claude:search" content="A collection of game solvers that work by splitting what is still possible. Hangman: enter your blanks and wrong letters and get the next letter with hit chance and bits. Wordle: type your guesses, tap the colours and get the word that splits the remaining answers best. Mastermind: enter pegs and feedback and get the guess with the most information. Minesweeper: exact mine probability for every square, the safest click, and how each click splits the possible mine layouts. Includes strategy races, win-rate charts and worked math. Also called a hangman helper, wordle solver, mastermind solver or minesweeper probability calculator.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,25 +13,14 @@
     <p class="sub">Game solvers that work by splitting what is still possible. Pick a game.</p></div>
   <nav class="games" aria-label="Games">
     <a href="#hangman" data-game="hangman">Hangman</a>
-    <a href="#battleship" data-game="battleship">Battleship</a>
     <a href="#wordle" data-game="wordle">Wordle</a>
     <a href="#mastermind" data-game="mastermind">Mastermind</a>
-    <a href="#guesswho" data-game="guesswho">Guess Who</a>
+    <a href="#minesweeper" data-game="minesweeper">Minesweeper</a>
   </nav>
 </header>
 <nav class="tabs" id="subtabs" aria-label="Pages"></nav>
 
 <main>
-<!-- Battleship setup: shown on every Battleship page -->
-<section class="card setup" id="bsSetup" hidden aria-label="Battleship setup">
-  <div class="setuprow">
-    <label>Board size <select id="bsSize"></select></label>
-    <label>Fleet <select id="bsPreset"></select></label>
-  </div>
-  <div class="shipedit" id="bsShips" aria-label="Ships and their sizes"></div>
-  <p class="hint" id="bsSetupInfo"></p>
-</section>
-
 <!-- ===================== SOLVER LAB ===================== -->
 <div id="page-lab" class="page" data-game="hangman">
   <section class="card controls" aria-label="Game setup">
@@ -221,135 +210,13 @@
   </section>
 </div>
 
-<!-- ===================== BATTLESHIP: SOLVER ===================== -->
-<div id="page-bs" class="page" hidden>
-  <section class="card controls" aria-label="Battleship setup">
-    <label>Strategy
-      <select id="bsStrategy"></select>
-    </label>
-    <label>Colour squares by
-      <select id="bsMetric"></select>
-    </label>
-    <label class="check"><input type="checkbox" id="bsNums" checked> Numbers on squares</label>
-    <span class="grow"></span>
-    <button id="bsUndo">Undo</button>
-    <button id="bsReset">Reset</button>
-  </section>
-
-  <div class="cols">
-    <div class="col">
-      <section class="card bs-board" aria-label="Enemy board">
-        <div class="row-between"><h2>Enemy board</h2><span id="bsCount" class="muted"></span></div>
-        <div id="bsBoard" class="bsboard" role="grid" aria-label="10 by 10 board"></div>
-        <div id="bsPanel" class="bspanel" hidden></div>
-        <p class="hint" id="bsHint"></p>
-        <div id="bsFleet" class="fleet"></div>
-      </section>
-
-      <section class="card bs-funnel" aria-label="Shrinking funnel">
-        <h2>Shrinking funnel</h2>
-        <p class="hint" style="margin-top:0">How much uncertainty is left after each shot, in bits (a log scale of possible fleet layouts). Tap a step to go back to it.</p>
-        <div id="bsFunnel" class="funnel"></div>
-      </section>
-    </div>
-
-    <div class="col">
-      <section class="card best" id="bsBest" aria-live="polite">
-        <div id="bsBestMain">
-          <h2 id="bsBestTitle">Next shot</h2>
-          <div class="big">
-            <div class="letter cellname" id="bsBestCell">E5</div>
-            <div class="stats">
-              <div class="stat"><b id="bsHit">–</b><span>chance of a hit</span></div>
-              <div class="stat"><b id="bsBits">–</b><span>bits of information</span></div>
-              <div class="stat"><b id="bsAfloat">–</b><span>ships afloat</span></div>
-            </div>
-          </div>
-          <p class="why" id="bsWhy"></p>
-        </div>
-        <div id="bsBestAlt" hidden></div>
-      </section>
-
-      <section class="card" aria-label="Split view" id="bsSplit"></section>
-    </div>
-  </div>
-</div>
-
-<!-- ===================== BATTLESHIP: BENCH ===================== -->
-<div id="page-bsbench" class="page" hidden>
-  <section class="card">
-    <h2>Shots to win, by strategy</h2>
-    <p class="hint" style="margin-top:0">Setup: <b id="bsBoardDesc">10×10 board</b>. Each strategy played the same <span id="bsGames">400</span> random hidden fleets. The chart shows how many games were won within a budget of shots. Fewer shots is better: the fewest possible is <span id="bsMinShots">17</span> (every shot a hit).</p>
-    <div class="simbar" id="bsSimBar" hidden>
-      <p class="hint" id="bsSimNote" style="margin:0"></p>
-      <div class="actions"><label class="check">Games per strategy <select id="bsSimGames"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option></select></label>
-        <button id="bsSimBtn" class="primary">Run quick simulation</button><progress id="bsSimProg" hidden></progress></div>
-    </div>
-    <div class="benchctl">
-      <label>Shot budget: <b id="bsBudgetOut">50</b>
-        <input type="range" id="bsBudget" min="17" max="100" value="50" aria-label="Shot budget">
-      </label>
-    </div>
-    <div id="bsLegend" class="legend-row" role="group" aria-label="Show or hide strategies"></div>
-    <div class="chartwrap" id="bsChartWrap">
-      <svg id="bsChart" viewBox="0 0 640 360" role="img" aria-label="Games won within a shot budget"></svg>
-      <div id="bsTip" class="tip" hidden></div>
-    </div>
-    <p class="callout" id="bsChartEmpty" hidden>No results for this setup yet. Run the quick simulation above to see how the strategies compare here.</p>
-    <details class="tableview"><summary>Table view</summary><div id="bsTable"></div></details>
-  </section>
-
-  <section class="card">
-    <h2>Strategy race</h2>
-    <p class="hint" style="margin-top:0">Every strategy shoots at the same hidden fleet at once.</p>
-    <div class="racectl">
-      <button id="bsNew">New hidden fleet</button>
-      <label class="check"><input type="checkbox" id="bsShowFleet" checked> Show hidden fleet</label>
-      <span class="grow"></span>
-      <button id="bsRestart" aria-label="Restart">⏮</button>
-      <button id="bsBack" aria-label="Step back">◀</button>
-      <button id="bsPlay" class="primary" aria-label="Play">▶ Play</button>
-      <button id="bsStep" aria-label="Step forward">▶|</button>
-      <select id="bsSpeed" aria-label="Speed"><option value="500">Slow</option><option value="220" selected>Medium</option><option value="80">Fast</option></select>
-    </div>
-    <p class="hint" id="bsRMsg"></p>
-    <div id="bsLanes" class="lanes bslanes"></div>
-    <p class="hint" id="bsRSummary" aria-live="polite"></p>
-  </section>
-</div>
-
-<!-- ===================== BATTLESHIP: HOW IT WORKS ===================== -->
-<div id="page-bshow" class="page" hidden>
-  <section class="card prose">
-    <h2>1 · Where can a ship be?</h2>
-    <p>On an empty board a ship can sit in many places, and the middle of the board is covered by more of them than the edges. That is why a good first shot is not a corner. Pick a ship to see how many placements pass through each square (exact counts):</p>
-    <label class="sliderlab">Ship
-      <select id="bshShip" aria-label="Ship"></select>
-    </label>
-    <div id="bshBoard" class="bsboard small"></div>
-    <p id="bshNote" class="callout"></p>
-  </section>
-
-  <section class="card prose">
-    <h2>2 · A shot splits the possible fleets</h2>
-    <p>Think of every legal arrangement of the five ships as one possible world. There are about <b id="bshTotal">2^35</b> of them. Each shot sorts those worlds into groups by what the game would answer: <b>miss</b>, <b>hit</b>, or <b>hit that sinks a ship</b>. You then keep only the worlds in the group you got. That is the same idea as the hangman split, with a different set of answers.</p>
-    <p>The solver cannot list all of those worlds, so it <b>samples</b> about 1,500 that agree with everything you have told it, and counts. Hit chance is the share of sampled worlds with a ship on the square. Bits come from the split of the answers: <span class="mono">bits = −Σ p · log₂ p</span>.</p>
-  </section>
-
-  <section class="card prose">
-    <h2>3 · Why the most informative shot is a trap here</h2>
-    <p>In hangman a right guess is free and only misses count. In Battleship <b>every shot counts</b>, hit or miss. A square that is a certain hit carries 0 bits (you learn nothing you did not know), yet you still have to shoot it to win. A strategy that chases bits avoids those certain hits and wastes shots on uncertain squares. On the classic setup that is why "Most information" finishes in about <b id="bshMeanInfo">80</b> shots while "Best odds" needs about <b id="bshMeanBest">45</b>.</p>
-    <p>The best simple rule is to shoot where a ship is most likely to be. The hunt and target method does it with a checkerboard and by circling hits; counting placements does it with exact arithmetic; sampling does it by counting worlds.</p>
-  </section>
-</div>
-
-<!-- Wordle, Mastermind and Guess Who pages are built by their scripts -->
+<!-- Wordle, Mastermind and Minesweeper pages are built by their scripts -->
 <div id="page-wd" class="page" hidden></div>
 <div id="page-wdbench" class="page" hidden></div>
 <div id="page-mm" class="page" hidden></div>
 <div id="page-mmbench" class="page" hidden></div>
-<div id="page-gw" class="page" hidden></div>
-<div id="page-gwbench" class="page" hidden></div>
+<div id="page-ms" class="page" hidden></div>
+<div id="page-msbench" class="page" hidden></div>
 </main>
 
 <footer>
@@ -358,23 +225,21 @@
 
 <script src="data/words-common.js"></script>
 <script src="data/sim.js"></script>
-<script src="data/bs-sim.js"></script>
 <script src="data/wd-sim.js"></script>
 <script src="data/mm-sim.js"></script>
+<script src="data/ms-sim.js"></script>
 <script src="js/solver.js"></script>
-<script src="js/battleship.js"></script>
 <script src="js/wordle.js"></script>
 <script src="js/mastermind.js"></script>
-<script src="js/guesswho.js"></script>
+<script src="js/minesweeper.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/lab.js"></script>
 <script src="js/bench.js"></script>
 <script src="js/math.js"></script>
-<script src="js/battleship-ui.js"></script>
 <script src="js/kit.js"></script>
 <script src="js/wordle-ui.js"></script>
 <script src="js/mastermind-ui.js"></script>
-<script src="js/guesswho-ui.js"></script>
+<script src="js/minesweeper-ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

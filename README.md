@@ -9,12 +9,7 @@ Game solvers that work by splitting what is still possible. Each guess sorts the
 - Strategy bench: win rate by strategy, your own letter order, strategy race.
 - The math: hit chance, splits and bits with live examples.
 
-**Wordle** (`#wordle`): type guesses, tap tiles to set the colours, get the word that splits the remaining answers best (strategies: random, common letters, best possible word, most information). **Mastermind** (`#mastermind`): 3–5 pegs, 3–8 colours, with worst-case, expected-size and information strategies. **Guess Who** (`#guesswho`): 8–24 made-up faces; ask the yes/no question that splits them closest to half. Each has a Solver page and a Strategy bench (win-rate chart and race), built from `js/kit.js`. `node scripts/simulate-games.js` rebuilds `data/wd-sim.js` and `data/mm-sim.js`.
-
-**Battleship** (`#battleship`)
-- Solver: tap shots on a 10x10 board (miss / hit / sunk ship). Live probability heatmap, suggested shot, split view of what a shot would tell you, funnel of bits learned.
-- Strategy bench: shots-to-win chart for 5 strategies and a side-by-side race on one hidden fleet.
-- How it works: exact placement counts and why chasing information backfires when every shot counts.
+**Wordle** (`#wordle`): type guesses, tap tiles to set the colours, get the word that splits the remaining answers best (strategies: random, common letters, best possible word, most information). **Mastermind** (`#mastermind`): 3–5 pegs, 3–8 colours, with worst-case, expected-size and information strategies. **Minesweeper** (`#minesweeper`): exact mine odds for every square (all mine layouts are counted), the safest click, a split view of what a click would show, and a funnel of how many layouts remain. Practice on a hidden board or enter a real game's numbers. `node scripts/simulate-games.js` rebuilds `data/wd-sim.js`, `data/mm-sim.js` and `data/ms-sim.js`. Each game has a Solver page and a Strategy bench built from `js/kit.js`.
 
 To add a game: write an engine in `js/<game>.js` (UMD, with tests in `test/`), a UI file, add its pages to the `GAMES` table in `js/main.js`, and a button in the `.games` nav in `index.html`.
 
@@ -24,11 +19,11 @@ To add a game: write an engine in `js/<game>.js` (UMD, with tests in `test/`), a
 npm install                                  # dev only: word list package
 npm run build:words                          # data/words-*.js (SCOWL via wordlist-english)
 PER_LENGTH=500 node scripts/simulate.js      # data/sim.js (hangman)
-GAMES=400 node scripts/simulate-battleship.js  # data/bs-sim.js (battleship)
+node scripts/simulate-games.js               # data/wd-sim.js, mm-sim.js, ms-sim.js
 npm test
 ```
 
 ## Notes on the numbers
 
 - Hangman: secret words come from the common word list and the solver knows that list; every strategy plays the same secrets.
-- Battleship: board 5×5 to 14×14 and your own fleet (up to 8 ships, each 1 or 2 squares wide and as long as you set, presets included; classic is 5, 4, 3, 3, 2 on 10×10). Probabilities are estimated from about 1,500 sampled fleets that agree with your reports (the sampler favours covering known hits, so treat them as estimates). The precomputed strategy chart covers the classic setup (same 400 hidden fleets for every strategy); other setups run a quick simulation in your browser.
+- Minesweeper: odds are exact (a count of every mine layout that fits the numbers); the strategy chart uses 600 Beginner boards with the same first click for every strategy. Wordle and Mastermind use the same fixed secrets for every strategy; Mastermind covers all 1,296 codes.
